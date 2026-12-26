@@ -974,6 +974,73 @@ async function enviarNewsletter(sock, chat) {
   }
 }
 
+
+// ═══════════════════════════════════
+// RECEITAS
+// ═══════════════════════════════════
+
+const receitas = {
+  arroz: {
+    nome: '🍚 ARROZ BRANCO',
+    categoria: 'comida',
+    ingredientes: ['1 xícara de arroz', '2 xícaras de água quente', '2 dentes de alho picados', '1 colher (sopa) de óleo', 'Sal a gosto'],
+    preparo: ['Aqueça o óleo e refogue o alho rapidamente.', 'Acrescente o arroz e mexa por 1 minuto.', 'Adicione a água quente e o sal.', 'Cozinhe em fogo baixo, com a panela parcialmente tampada, até a água secar.', 'Desligue, tampe por 5 minutos e solte os grãos com um garfo.']
+  },
+  brigadeiro: {
+    nome: '🍫 BRIGADEIRO',
+    categoria: 'sobremesa',
+    ingredientes: ['1 lata ou caixa de leite condensado', '3 colheres (sopa) de chocolate em pó', '1 colher (sopa) de manteiga', 'Chocolate granulado para enrolar (opcional)'],
+    preparo: ['Coloque o leite condensado, o chocolate e a manteiga em uma panela.', 'Misture em fogo baixo sem parar.', 'Quando desgrudar do fundo da panela, desligue.', 'Espere esfriar. Sirva de colher ou, com as mãos untadas, faça bolinhas e passe no granulado.']
+  },
+  brownie: {
+    nome: '🍫 BROWNIE DE CHOCOLATE',
+    categoria: 'sobremesa',
+    ingredientes: ['200 g de chocolate meio amargo', '150 g de manteiga', '1 xícara de açúcar', '3 ovos', '¾ de xícara de farinha de trigo', '2 colheres (sopa) de chocolate em pó', '1 pitada de sal', '½ xícara de nozes ou gotas de chocolate (opcional)'],
+    preparo: ['Peça ajuda de um adulto para pré-aquecer o forno a 180 °C e manusear a forma quente.', 'Derreta o chocolate com a manteiga e misture até ficar liso.', 'Em outra tigela, misture os ovos e o açúcar, sem precisar bater muito.', 'Junte o chocolate derretido.', 'Acrescente farinha, chocolate em pó e sal; misture só até incorporar. Adicione as nozes, se quiser.', 'Despeje em forma pequena untada e forrada com papel manteiga.', 'Asse por cerca de 20 a 25 minutos. O centro deve ficar úmido, mas não com massa crua.', 'Espere esfriar antes de cortar em quadrados.']
+  },
+  panqueca: {
+    nome: '🥞 PANQUECA SIMPLES',
+    categoria: 'comida',
+    ingredientes: ['1 xícara de leite', '1 xícara de farinha de trigo', '1 ovo', '1 colher (sopa) de óleo', '1 pitada de sal'],
+    preparo: ['Bata ou misture todos os ingredientes até a massa ficar lisa.', 'Aqueça uma frigideira antiaderente levemente untada.', 'Coloque uma pequena porção de massa e espalhe.', 'Quando as bordas firmarem, vire com uma espátula e doure o outro lado.', 'Repita e recheie como preferir.']
+  },
+  bolo_cenoura: {
+    nome: '🥕 BOLO DE CENOURA',
+    categoria: 'sobremesa',
+    ingredientes: ['2 cenouras médias picadas', '3 ovos', '½ xícara de óleo', '2 xícaras de açúcar', '2 xícaras de farinha de trigo', '1 colher (sopa) de fermento em pó'],
+    preparo: ['Peça ajuda de um adulto para usar o liquidificador e o forno.', 'Bata cenoura, ovos e óleo até ficar homogêneo.', 'Misture o açúcar e a farinha em uma tigela.', 'Adicione a mistura do liquidificador e mexa.', 'Incorpore o fermento delicadamente.', 'Coloque em forma untada e asse a 180 °C por cerca de 35 a 40 minutos, até o palito sair limpo.']
+  }
+};
+
+async function enviarReceitas(sock, chat, comando, texto) {
+  const argumento = texto.trim().split(/\\s+/).slice(1).join(' ').toLowerCase()
+    .normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').replace(/[^a-z0-9 ]/g, '').trim();
+
+  if (comando === '.comidas' || comando === '.sobremesas' || comando === '.receitas') {
+    const categoria = comando === '.comidas' ? 'comida' : comando === '.sobremesas' ? 'sobremesa' : null;
+    const lista = Object.entries(receitas).filter(([, r]) => !categoria || r.categoria === categoria);
+    const linhas = lista.map(([chave, r]) => `• ${r.nome} — .receita ${chave}`);
+    await sock.sendMessage(chat, { text: moldura(categoria === 'comida' ? '🍽️ RECEITAS DE COMIDAS' : categoria === 'sobremesa' ? '🍰 RECEITAS DE SOBREMESAS' : '📖 CADERNO DE RECEITAS', linhas.join('\\n') + '\\n\\nUse .receita nome para ver os ingredientes e o preparo.\\nExemplo: .receita brownie') });
+    return;
+  }
+
+  const chave = argumento.replace(/\\s+/g, '_');
+  const receita = receitas[chave] || Object.values(receitas).find(r => normalizarNome(r.nome).includes(normalizarNome(argumento)));
+  if (!receita) {
+    await sock.sendMessage(chat, { text: moldura('🔎 RECEITA NÃO ENCONTRADA', 'Use .receitas para ver todas as opções.\\nExemplo: .receita brownie') });
+    return;
+  }
+
+  const conteudo = [
+    '🧺 INGREDIENTES',
+    ...receita.ingredientes.map((item, i) => `${i + 1}. ${item}`),
+    '',
+    '👩‍🍳 MODO DE PREPARO',
+    ...receita.preparo.map((etapa, i) => `${i + 1}. ${etapa}`)
+  ];
+  await sock.sendMessage(chat, { text: moldura(receita.nome, conteudo.join('\\n')) });
+}
+
 // ═══════════════════════════════════
 // MENU
 // ═══════════════════════════════════
@@ -988,6 +1055,10 @@ function menuVoid() {
 .clima [cidade] — Previsão do tempo
 .dolar — Cotação do dólar
 .euro — Cotação do euro\n.noticias — Principais manchetes do dia
+.receitas — Ver todas as receitas
+.comidas — Receitas de comidas
+.sobremesas — Receitas de sobremesas
+.receita [nome] — Ver uma receita (ex.: brownie)
 .regras — Regras do grupo
 .admins — Ver administradores
 
@@ -1138,6 +1209,12 @@ async function processarMensagem(sock, msg) {
     // NEWSLETTER / MANCHETES DO DIA
     if (comando === '.noticias') {
       await enviarNewsletter(sock, chat);
+      return;
+    }
+
+    // RECEITAS
+    if (['.receitas', '.comidas', '.sobremesas', '.receita'].includes(comando)) {
+      await enviarReceitas(sock, chat, comando, texto);
       return;
     }
 
