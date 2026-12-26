@@ -1159,6 +1159,7 @@ function menuVoid() {
 
 ✦ VOID STICKERS
 .sticker / .s — Criar figurinha
+.toimg — Converter figurinha em imagem
 .figaudio — Figurinha com áudio
 
 ✦ VOID ECONOMY
