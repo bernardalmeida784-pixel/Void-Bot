@@ -1,6 +1,11 @@
-import { readFile, writeFile, rename } from 'fs/promises';
+import { readFile, writeFile, rename, mkdir } from 'fs/promises';
+import { downloadMediaMessage } from '@whiskeysockets/baileys';
+import sharp from 'sharp';
+import pino from 'pino';
 
-const ARQUIVO = './void-extras.json';
+const logger = pino({ level: 'silent' });
+
+const ARQUIVO = './sessao/void-extras.json';
 let dados = { grupos: {} };
 const ultimosXp = new Map();
 const mensagens = new Map();
@@ -51,6 +56,7 @@ function salvar() {
   return filaSalvamento;
 }
 export async function iniciarExtras() {
+  await mkdir('./sessao', { recursive: true });
   try {
     const salvo = JSON.parse(await readFile(ARQUIVO, 'utf8'));
     if (salvo && typeof salvo === 'object' && salvo.grupos) dados = salvo;
@@ -213,6 +219,27 @@ export async function processarExtras(sock, msg, ctx) {
       }
     } catch {
       await sock.sendMessage(chat, { text: 'Não consegui consultar os membros do grupo.' });
+    }
+    return true;
+  }
+  if (comando === '.toimg') {
+    const contexto = msg.message?.extendedTextMessage?.contextInfo;
+    const citada = contexto?.quotedMessage;
+    if (!citada?.stickerMessage) {
+      await sock.sendMessage(chat, { text: 'Responda a uma figurinha com .toimg para convertê-la em imagem.' });
+      return true;
+    }
+    try {
+      const citadaMsg = {
+        key: { remoteJid: chat, id: contexto.stanzaId, participant: contexto.participant, fromMe: false },
+        message: citada
+      };
+      const buffer = await downloadMediaMessage(citadaMsg, 'buffer', {}, { logger, reuploadRequest: sock.updateMediaMessage });
+      const imagem = await sharp(buffer).png().toBuffer();
+      await sock.sendMessage(chat, { image: imagem, caption: '🖼️ Figurinha convertida em imagem pelo Void Bot.' });
+    } catch (e) {
+      console.error('Erro ao converter figurinha:', e);
+      await sock.sendMessage(chat, { text: 'Não consegui converter essa figurinha.' });
     }
     return true;
   }
