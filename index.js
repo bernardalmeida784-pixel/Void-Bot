@@ -1013,14 +1013,14 @@ const receitas = {
 };
 
 async function enviarReceitas(sock, chat, comando, texto) {
-  const argumento = texto.trim().split(/\\s+/).slice(1).join(' ').toLowerCase()
-    .normalize('NFD').replace(/[\\u0300-\\u036f]/g, '').replace(/[^a-z0-9 ]/g, '').trim();
+  const argumento = texto.trim().split(/\s+/).slice(1).join(' ').toLowerCase()
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9 ]/g, '').trim();
 
   if (comando === '.comidas' || comando === '.sobremesas' || comando === '.receitas') {
     const categoria = comando === '.comidas' ? 'comida' : comando === '.sobremesas' ? 'sobremesa' : null;
     const lista = Object.entries(receitas).filter(([, r]) => !categoria || r.categoria === categoria);
     const linhas = lista.map(([chave, r]) => `• ${r.nome} — .receita ${chave}`);
-    await sock.sendMessage(chat, { text: moldura(categoria === 'comida' ? '🍽️ RECEITAS DE COMIDAS' : categoria === 'sobremesa' ? '🍰 RECEITAS DE SOBREMESAS' : '📖 CADERNO DE RECEITAS', linhas.join('\\n') + '\\n\\nUse .receita nome para ver os ingredientes e o preparo.\\nExemplo: .receita brownie') });
+    await sock.sendMessage(chat, { text: moldura(categoria === 'comida' ? '🍽️ RECEITAS DE COMIDAS' : categoria === 'sobremesa' ? '🍰 RECEITAS DE SOBREMESAS' : '📖 CADERNO DE RECEITAS', linhas.join('\n') + '\n\nUse .receita nome para ver os ingredientes e o preparo.\\nExemplo: .receita brownie') });
     return;
   }
 
@@ -1038,7 +1038,7 @@ async function enviarReceitas(sock, chat, comando, texto) {
     '👩‍🍳 MODO DE PREPARO',
     ...receita.preparo.map((etapa, i) => `${i + 1}. ${etapa}`)
   ];
-  await sock.sendMessage(chat, { text: moldura(receita.nome, conteudo.join('\\n')) });
+  await sock.sendMessage(chat, { text: moldura(receita.nome, conteudo.join('\n')) });
 }
 
 // ═══════════════════════════════════
