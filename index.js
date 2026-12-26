@@ -9,6 +9,7 @@ import { sendSoundSticker } from 'wa-sound-sticker';
 import { Sticker, StickerTypes } from 'wa-sticker-formatter';
 import pino from 'pino';
 import qrcode from 'qrcode-terminal';
+import { iniciarPaginaQr, atualizarQr, linkDoQr } from './qr-web.js';
 
 import {
   writeFile,
@@ -1084,9 +1085,12 @@ async function iniciarBot() {
       if (qr) {
         console.log('Escaneie o QR Code abaixo:');
         qrcode.generate(qr, { small: true });
+        atualizarQr(qr);
+        console.log('Ou abra o QR Code menor em:', linkDoQr());
       }
 
       if (connection === 'open') {
+        atualizarQr(null);
         console.log('🖤 VOID BOT CONECTADO!');
 
         const meusIds = [
@@ -1151,4 +1155,5 @@ async function iniciarBot() {
   }
 }
 
+iniciarPaginaQr();
 iniciarBot().catch(console.error);
