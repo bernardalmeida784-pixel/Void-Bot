@@ -864,6 +864,47 @@ async function enviarCotacaoDolar(sock, chat) {
 }
 
 // ═══════════════════════════════════
+// COTAÇÃO DO EURO
+// ═══════════════════════════════════
+
+async function enviarCotacaoEuro(sock, chat) {
+  try {
+    const resposta = await fetch('https://api.frankfurter.dev/v2/rate/eur/brl');
+    if (!resposta.ok) throw new Error('Falha ao consultar cotação.');
+    const dados = await resposta.json();
+    const cotacao = dados.rate;
+
+    if (!cotacao) throw new Error('Cotação não encontrada.');
+
+    const valor = Number(cotacao).toLocaleString('pt-BR', {
+      style: 'currency',
+      currency: 'BRL'
+    });
+    const data = new Intl.DateTimeFormat('pt-BR', {
+      timeZone: 'America/Sao_Paulo',
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric'
+    }).format(new Date(dados.date + 'T12:00:00'));
+
+    await sock.sendMessage(chat, {
+      text: moldura('💶 COTAÇÃO DO EURO', [
+        `🇪🇺 1 euro = ${valor}`,
+        `📅 Data da cotação: ${data}`,
+        '',
+        'Cotação de referência (não é preço de compra/venda de bancos ou casas de câmbio).',
+        'Fonte: Frankfurter'
+      ].join('\\n'))
+    });
+  } catch (erro) {
+    console.error('Erro na cotação do euro:', erro);
+    await sock.sendMessage(chat, {
+      text: moldura('⚠️ COTAÇÃO INDISPONÍVEL', 'Não consegui consultar o euro agora. Tente novamente em instantes.')
+    });
+  }
+}
+
+// ═══════════════════════════════════
 // MENU
 // ═══════════════════════════════════
 
@@ -875,6 +916,8 @@ function menuVoid() {
 .reiniciar — Reiniciar o bot (dono)
 .menu — Mostrar comandos
 .clima [cidade] — Previsão do tempo
+.dolar — Cotação do dólar
+.euro — Cotação do euro
 .regras — Regras do grupo
 .admins — Ver administradores
 
@@ -1013,6 +1056,12 @@ async function processarMensagem(sock, msg) {
     // COTAÇÃO DO DÓLAR
     if (comando === '.dolar') {
       await enviarCotacaoDolar(sock, chat);
+      return;
+    }
+
+    // COTAÇÃO DO EURO
+    if (comando === '.euro') {
+      await enviarCotacaoEuro(sock, chat);
       return;
     }
 
