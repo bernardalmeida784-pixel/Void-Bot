@@ -872,6 +872,7 @@ function menuVoid() {
     '🖤 MENU VOID BOT',
 `✦ GERAIS
 .ping — Verificar funcionamento
+.reiniciar — Reiniciar o bot (dono)
 .menu — Mostrar comandos
 .clima [cidade] — Previsão do tempo
 .regras — Regras do grupo
@@ -967,6 +968,26 @@ async function processarMensagem(sock, msg) {
         }
         return;
       }
+    }
+
+    // REINICIAR BOT (EXCLUSIVO DO DONO)
+    if (comando === '.reiniciar') {
+      if (!dono) {
+        await sock.sendMessage(chat, {
+          text: moldura('🚫 ACESSO NEGADO', 'Somente o dono do Void Bot pode reiniciá-lo.')
+        });
+        return;
+      }
+
+      await sock.sendMessage(chat, {
+        text: moldura('🔄 REINICIANDO', 'O Void Bot vai reiniciar pela Railway. Aguarde alguns segundos...')
+      });
+
+      setTimeout(() => {
+        console.log('🔄 Reinicialização solicitada pelo dono.');
+        process.exit(1);
+      }, 1200);
+      return;
     }
 
     // PING
