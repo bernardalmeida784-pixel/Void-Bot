@@ -1102,7 +1102,7 @@ async function iniciarBot() {
       }
 
       if (connection === 'open') {
-        atualizarQr(null);
+
         console.log('🖤 VOID BOT CONECTADO!');
 
         const meusIds = [
