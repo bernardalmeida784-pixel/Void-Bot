@@ -823,6 +823,47 @@ async function enviarPrevisaoTempo(sock, chat, texto) {
 }
 
 // ═══════════════════════════════════
+// COTAÇÃO DO DÓLAR
+// ═══════════════════════════════════
+
+async function enviarCotacaoDolar(sock, chat) {
+  try {
+    const resposta = await fetch('https://api.frankfurter.app/latest?from=USD&to=BRL');
+    if (!resposta.ok) throw new Error('Falha ao consultar cotação.');
+    const dados = await resposta.json();
+    const cotacao = dados.rates?.BRL;
+
+    if (!cotacao) throw new Error('Cotação não encontrada.');
+
+    const valor = Number(cotacao).toLocaleString('pt-BR', {
+      style: 'currency',
+      currency: 'BRL'
+    });
+    const data = new Intl.DateTimeFormat('pt-BR', {
+      timeZone: 'America/Sao_Paulo',
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric'
+    }).format(new Date(dados.date + 'T12:00:00'));
+
+    await sock.sendMessage(chat, {
+      text: moldura('💵 COTAÇÃO DO DÓLAR', [
+        `🇺🇸 1 dólar americano = ${valor}`,
+        `📅 Data da cotação: ${data}`,
+        '',
+        'Cotação de referência (não é preço de compra/venda de bancos ou casas de câmbio).',
+        'Fonte: Frankfurter'
+      ].join('\\n'))
+    });
+  } catch (erro) {
+    console.error('Erro na cotação do dólar:', erro);
+    await sock.sendMessage(chat, {
+      text: moldura('⚠️ COTAÇÃO INDISPONÍVEL', 'Não consegui consultar o dólar agora. Tente novamente em instantes.')
+    });
+  }
+}
+
+// ═══════════════════════════════════
 // MENU
 // ═══════════════════════════════════
 
@@ -945,6 +986,12 @@ async function processarMensagem(sock, msg) {
     // PREVISÃO DO TEMPO
     if (comando === '.clima') {
       await enviarPrevisaoTempo(sock, chat, texto);
+      return;
+    }
+
+    // COTAÇÃO DO DÓLAR
+    if (comando === '.dolar') {
+      await enviarCotacaoDolar(sock, chat);
       return;
     }
 
