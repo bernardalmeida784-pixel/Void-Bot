@@ -1,0 +1,8 @@
+node_modules/
+.env
+.env.*
+auth_info/
+session/
+sessao/
+sessao_backup_*/
+*.logsess∆o/

@@ -1,0 +1,1154 @@
+
+import makeWASocket, {
+  useMultiFileAuthState,
+  DisconnectReason,
+  downloadMediaMessage
+} from '@whiskeysockets/baileys';
+
+import { sendSoundSticker } from 'wa-sound-sticker';
+import { Sticker, StickerTypes } from 'wa-sticker-formatter';
+import pino from 'pino';
+import qrcode from 'qrcode-terminal';
+
+import {
+  writeFile,
+  readFile,
+  unlink,
+  rename
+} from 'fs/promises';
+
+import { tmpdir } from 'os';
+import { join } from 'path';
+import { randomUUID } from 'crypto';
+
+// ═══════════════════════════════════
+// CONFIGURAÇÕES
+// ═══════════════════════════════════
+
+const logger = pino({ level: 'silent' });
+
+const NOME_GRUPO = 'Void Bot';
+const FUSO = 'America/Sao_Paulo';
+const ARQUIVO_ECONOMIA = './economia.json';
+
+let economia = {};
+let donoIds = new Set();
+let intervaloHorario = null;
+let verificandoHorario = false;
+let ultimoHorarioExecutado = '';
+
+const muted = new Map();
+const antiLink = new Set();
+const processadas = new Set();
+
+// ═══════════════════════════════════
+// FUNÇÕES GERAIS
+// ═══════════════════════════════════
+
+function moldura(titulo, conteudo) {
+  return (
+    `╭━━━〔 ${titulo} 〕━━━╮\n┃\n` +
+    conteudo.split('\n').map(l => `┃  ${l}`).join('\n') +
+    `\n┃\n╰━━━━━━━━━━━━━━━━━━━━━━╯\n       ✦ 𝐕𝐎𝐈𝐃 𝐁𝐎𝐓 ✦`
+  );
+}
+
+function dinheiro(valor) {
+  return Number(valor).toLocaleString('pt-BR');
+}
+
+function normalizar(jid = '') {
+  return String(jid).split(':')[0].toLowerCase();
+}
+
+function normalizarNome(nome = '') {
+  return String(nome)
+    .normalize('NFKC')
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, '');
+}
+
+function idsDoJid(jid) {
+  if (!jid) return [];
+  const base = normalizar(jid);
+  return [base, base.split('@')[0]];
+}
+
+function ehDono(jid, fromMe) {
+  return Boolean(fromMe) ||
+    idsDoJid(jid).some(id => donoIds.has(id));
+}
+
+function obterTexto(msg) {
+  const m = msg.message || {};
+  return (
+    m.conversation ||
+    m.extendedTextMessage?.text ||
+    m.imageMessage?.caption ||
+    m.videoMessage?.caption ||
+    m.documentMessage?.caption ||
+    ''
+  ).trim();
+}
+
+function obterMencao(msg) {
+  const contexto =
+    msg.message?.extendedTextMessage?.contextInfo;
+
+  return (
+    contexto?.mentionedJid?.[0] ||
+    contexto?.participant ||
+    null
+  );
+}
+
+function obterMensagemComMidia(msg) {
+  const mensagem = msg.message || {};
+
+  if (mensagem.imageMessage || mensagem.videoMessage) {
+    return msg;
+  }
+
+  const contexto =
+    mensagem.extendedTextMessage?.contextInfo;
+
+  if (!contexto?.quotedMessage) return null;
+
+  return {
+    key: {
+      remoteJid: msg.key.remoteJid,
+      id: contexto.stanzaId,
+      participant: contexto.participant,
+      fromMe: false
+    },
+    message: contexto.quotedMessage
+  };
+}
+
+function esperar(ms) {
+  const minutos = Math.ceil(ms / 60000);
+
+  return minutos >= 60
+    ? `${Math.floor(minutos / 60)}h ${minutos % 60}min`
+    : `${minutos}min`;
+}
+
+// ═══════════════════════════════════
+// ECONOMIA
+// ═══════════════════════════════════
+
+async function carregarEconomia() {
+  try {
+    economia = JSON.parse(
+      await readFile(ARQUIVO_ECONOMIA, 'utf8')
+    );
+
+    if (
+      !economia ||
+      typeof economia !== 'object' ||
+      Array.isArray(economia)
+    ) {
+      economia = {};
+    }
+  } catch (erro) {
+    if (erro.code !== 'ENOENT') {
+      console.error('Erro ao carregar economia:', erro);
+    }
+
+    economia = {};
+    await salvarEconomia();
+  }
+}
+
+async function salvarEconomia() {
+  const temporario = `${ARQUIVO_ECONOMIA}.tmp`;
+
+  await writeFile(
+    temporario,
+    JSON.stringify(economia, null, 2)
+  );
+
+  await rename(temporario, ARQUIVO_ECONOMIA);
+}
+
+function conta(chat, usuario) {
+  if (!economia[chat]) economia[chat] = {};
+
+  if (!economia[chat][usuario]) {
+    economia[chat][usuario] = {
+      saldo: 0,
+      daily: 0,
+      trabalho: 0,
+      roubo: 0
+    };
+  }
+
+  return economia[chat][usuario];
+}
+
+async function economiaComando(
+  sock, chat, sender, texto, comando, msg, dono
+) {
+  const jogador = conta(chat, sender);
+  const agora = Date.now();
+  const mencao = obterMencao(msg);
+  const partes = texto.split(/\s+/);
+
+  if (comando === '.addvc') {
+    if (!dono) {
+      await sock.sendMessage(chat, {
+        text: moldura('🚫 ACESSO NEGADO', 'Comando exclusivo do dono.')
+      });
+      return;
+    }
+
+    const quantidade = Number(partes[1]);
+    const alvo = mencao || sender;
+    const destino = conta(chat, alvo);
+
+    if (
+      !Number.isSafeInteger(quantidade) ||
+      quantidade <= 0 ||
+      !Number.isSafeInteger(destino.saldo + quantidade)
+    ) {
+      await sock.sendMessage(chat, {
+        text: moldura('⚠️ VOID BANK', 'Use: .addvc 10000 ou marque alguém com .addvc 10000')
+      });
+      return;
+    }
+
+    destino.saldo += quantidade;
+    await salvarEconomia();
+
+    await sock.sendMessage(chat, {
+      text: moldura(
+        '👑 VOID ADMIN',
+        `Adicionado: ${dinheiro(quantidade)} VC\nSaldo: ${dinheiro(destino.saldo)} VC`
+      ),
+      mentions: [alvo]
+    });
+    return;
+  }
+
+  if (comando === '.saldo') {
+    await sock.sendMessage(chat, {
+      text: moldura(
+        '💰 VOID BANK',
+        `Jogador: @${sender.split('@')[0]}\nSaldo: ${dinheiro(jogador.saldo)} VC`
+      ),
+      mentions: [sender]
+    });
+    return;
+  }
+
+  if (comando === '.daily') {
+    const restante = 86400000 - (agora - jogador.daily);
+
+    if (restante > 0) {
+      await sock.sendMessage(chat, {
+        text: moldura('⏳ DAILY', `Volte em ${esperar(restante)}.`)
+      });
+      return;
+    }
+
+    const premio = Math.floor(Math.random() * 501) + 500;
+    jogador.saldo += premio;
+    jogador.daily = agora;
+    await salvarEconomia();
+
+    await sock.sendMessage(chat, {
+      text: moldura(
+        '🎁 RECOMPENSA DIÁRIA',
+        `Você recebeu ${dinheiro(premio)} VC!\nSaldo: ${dinheiro(jogador.saldo)} VC`
+      )
+    });
+    return;
+  }
+
+  if (comando === '.trabalhar') {
+    const restante = 1800000 - (agora - jogador.trabalho);
+
+    if (restante > 0) {
+      await sock.sendMessage(chat, {
+        text: moldura('💼 TRABALHO', `Volte em ${esperar(restante)}.`)
+      });
+      return;
+    }
+
+    const premio = Math.floor(Math.random() * 201) + 100;
+    jogador.saldo += premio;
+    jogador.trabalho = agora;
+    await salvarEconomia();
+
+    await sock.sendMessage(chat, {
+      text: moldura(
+        '💼 EXPEDIENTE FINALIZADO',
+        `Pagamento: ${dinheiro(premio)} VC\nSaldo: ${dinheiro(jogador.saldo)} VC`
+      )
+    });
+    return;
+  }
+
+  if (comando === '.pix') {
+    const quantidade = Number(partes[2]);
+
+    if (
+      !mencao ||
+      !Number.isSafeInteger(quantidade) ||
+      quantidade <= 0 ||
+      normalizar(mencao) === normalizar(sender)
+    ) {
+      await sock.sendMessage(chat, {
+        text: moldura('💸 VOID PIX', 'Use: .pix @pessoa 100')
+      });
+      return;
+    }
+
+    const destino = conta(chat, mencao);
+
+    if (jogador.saldo < quantidade) {
+      await sock.sendMessage(chat, {
+        text: moldura('❌ PIX RECUSADO', 'Saldo insuficiente.')
+      });
+      return;
+    }
+
+    jogador.saldo -= quantidade;
+    destino.saldo += quantidade;
+    await salvarEconomia();
+
+    await sock.sendMessage(chat, {
+      text: moldura(
+        '💸 PIX CONCLUÍDO',
+        `${dinheiro(quantidade)} VC enviados para @${mencao.split('@')[0]}.`
+      ),
+      mentions: [mencao]
+    });
+    return;
+  }
+
+  if (comando === '.rank') {
+    const ranking = Object.entries(economia[chat] || {})
+      .sort((a, b) => b[1].saldo - a[1].saldo)
+      .slice(0, 10);
+
+    const linhas = ranking.map(([id, dados], i) =>
+      `${i + 1}º ┃ ${id.split('@')[0]} — ${dinheiro(dados.saldo)} VC`
+    );
+
+    await sock.sendMessage(chat, {
+      text: moldura('🏆 RANKING VOID', linhas.join('\n') || 'Ainda não existem jogadores.')
+    });
+    return;
+  }
+
+  if (comando === '.loja') {
+    await sock.sendMessage(chat, {
+      text: moldura('🛒 VOID STORE', 'Loja em desenvolvimento. Itens em breve!')
+    });
+    return;
+  }
+
+  if (comando === '.apostar') {
+    const quantidade = Number(partes[1]);
+
+    if (
+      !Number.isSafeInteger(quantidade) ||
+      quantidade <= 0 ||
+      jogador.saldo < quantidade
+    ) {
+      await sock.sendMessage(chat, {
+        text: moldura('🎰 VOID CASINO', 'Use .apostar 100 com saldo suficiente.')
+      });
+      return;
+    }
+
+    const ganhou = Math.random() < 0.5;
+    jogador.saldo += ganhou ? quantidade : -quantidade;
+    await salvarEconomia();
+
+    await sock.sendMessage(chat, {
+      text: moldura(
+        '🎰 VOID CASINO',
+        `${ganhou ? '🎉 Você ganhou!' : '💀 Você perdeu!'}\nSaldo: ${dinheiro(jogador.saldo)} VC`
+      )
+    });
+    return;
+  }
+
+  if (comando === '.roubar') {
+    if (!mencao || normalizar(mencao) === normalizar(sender)) {
+      await sock.sendMessage(chat, {
+        text: moldura('🦹 ROUBO', 'Use: .roubar @pessoa')
+      });
+      return;
+    }
+
+    const restante = 3600000 - (agora - jogador.roubo);
+
+    if (restante > 0) {
+      await sock.sendMessage(chat, {
+        text: moldura('⏳ ROUBO', `Tente novamente em ${esperar(restante)}.`)
+      });
+      return;
+    }
+
+    const alvo = conta(chat, mencao);
+    jogador.roubo = agora;
+
+    if (Math.random() < 0.5 && alvo.saldo > 0) {
+      const valor = Math.min(
+        alvo.saldo,
+        Math.floor(Math.random() * 201) + 50
+      );
+
+      alvo.saldo -= valor;
+      jogador.saldo += valor;
+
+      await sock.sendMessage(chat, {
+        text: moldura('🤑 ROUBO BEM-SUCEDIDO', `Você conseguiu ${dinheiro(valor)} VC!`)
+      });
+    } else {
+      const multa = Math.min(
+        jogador.saldo,
+        Math.floor(Math.random() * 101) + 1
+      );
+
+      jogador.saldo -= multa;
+
+      await sock.sendMessage(chat, {
+        text: moldura('🚔 VOCÊ FOI PEGO', `Multa: ${dinheiro(multa)} VC.`)
+      });
+    }
+
+    await salvarEconomia();
+  }
+}
+
+// ═══════════════════════════════════
+// FIGURINHAS
+// ═══════════════════════════════════
+
+async function criarSticker(sock, chat, msg) {
+  try {
+    const midia = obterMensagemComMidia(msg);
+    const imagem = midia?.message?.imageMessage;
+
+    if (!imagem) {
+      await sock.sendMessage(chat, {
+        text: moldura('🖼️ VOID STICKER', 'Envie uma foto com .sticker na legenda ou responda a uma foto com .s.')
+      });
+      return;
+    }
+
+    await sock.sendMessage(chat, {
+      text: moldura('🖼️ VOID STICKER', 'Recebi sua imagem!\nPreparando sua figurinha... ⏳')
+    });
+
+    const buffer = await downloadMediaMessage(
+      midia,
+      'buffer',
+      {},
+      { logger, reuploadRequest: sock.updateMediaMessage }
+    );
+
+    const sticker = new Sticker(buffer, {
+      pack: 'Void Bot',
+      author: 'Void Bot',
+      type: StickerTypes.FULL,
+      quality: 75
+    });
+
+    await sock.sendMessage(chat, {
+      sticker: await sticker.toBuffer()
+    });
+
+    await sock.sendMessage(chat, {
+      text: moldura('🖤 PRONTO!', 'Sua figurinha foi criada com sucesso!')
+    });
+  } catch (erro) {
+    console.error('Erro no sticker:', erro);
+
+    await sock.sendMessage(chat, {
+      text: moldura('❌ ERRO', 'Não consegui criar sua figurinha.')
+    });
+  }
+}
+
+// ═══════════════════════════════════
+// FIGAUDIO
+// ═══════════════════════════════════
+
+async function criarFigAudio(sock, chat, msg) {
+  let arquivo = null;
+
+  try {
+    const midia = obterMensagemComMidia(msg);
+    const video = midia?.message?.videoMessage;
+
+    if (!video) {
+      await sock.sendMessage(chat, {
+        text: moldura(
+          '🎬 VOID FIGAUDIO',
+          'Envie um vídeo com áudio e escreva .figaudio na legenda, ou responda ao vídeo com .figaudio.'
+        )
+      });
+      return;
+    }
+
+    await sock.sendMessage(chat, {
+      text: moldura('🎬 VOID FIGAUDIO', 'Recebi seu vídeo!\nAnalisando o áudio...\nPreparando sua figurinha... ⏳')
+    });
+
+    const buffer = await downloadMediaMessage(
+      midia,
+      'buffer',
+      {},
+      { logger, reuploadRequest: sock.updateMediaMessage }
+    );
+
+    arquivo = join(tmpdir(), `void-${randomUUID()}.mp4`);
+    await writeFile(arquivo, buffer);
+
+    await sendSoundSticker(sock, chat, {
+      filePath: arquivo,
+      useVideoAudio: true,
+      packName: 'Void Bot',
+      author: 'Void Bot'
+    });
+
+    await sock.sendMessage(chat, {
+      text: moldura('🖤 FIGURINHA CONCLUÍDA', 'Processamento finalizado!\nObrigado por usar o Void Bot.')
+    });
+  } catch (erro) {
+    console.error('Erro no Figaudio:', erro);
+
+    await sock.sendMessage(chat, {
+      text: moldura('❌ ERRO NO FIGAUDIO', 'Não consegui processar o vídeo. Tente novamente.')
+    });
+  } finally {
+    if (arquivo) {
+      await unlink(arquivo).catch(() => {});
+    }
+  }
+}
+
+// ═══════════════════════════════════
+// HORÁRIO AUTOMÁTICO
+// ═══════════════════════════════════
+
+function horarioBrasil() {
+  const partes = new Intl.DateTimeFormat('en-GB', {
+    timeZone: FUSO,
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23'
+  }).formatToParts(new Date());
+
+  const hora = partes.find(p => p.type === 'hour')?.value;
+  const minuto = partes.find(p => p.type === 'minute')?.value;
+
+  return `${hora}:${minuto}`;
+}
+
+async function localizarGrupoVoid(sock) {
+  const grupos = await sock.groupFetchAllParticipating();
+
+  console.log('📋 GRUPOS ENCONTRADOS PELO VOID BOT:');
+
+  for (const [id, grupo] of Object.entries(grupos)) {
+    console.log(`📌 ${grupo.subject} | ${id}`);
+  }
+
+  const encontrado = Object.entries(grupos).find(
+    ([id, grupo]) =>
+      normalizarNome(grupo.subject) === normalizarNome(NOME_GRUPO)
+  );
+
+  if (!encontrado) {
+    console.log('❌ Grupo Void Bot não encontrado.');
+    return null;
+  }
+
+  console.log('✅ Grupo Void Bot encontrado!');
+  return encontrado[0];
+}
+
+function botEhAdmin(grupo, sock) {
+  const meusIds = [
+    ...idsDoJid(sock.user?.id),
+    ...idsDoJid(sock.user?.lid)
+  ];
+
+  const participante = grupo?.participants?.find(p => {
+    const ids = [
+      ...idsDoJid(p.id),
+      ...idsDoJid(p.lid)
+    ];
+
+    return ids.some(id => meusIds.includes(id));
+  });
+
+  return Boolean(participante?.admin || participante?.superadmin);
+}
+
+async function controlarHorario(sock) {
+  if (verificandoHorario) return false;
+
+  verificandoHorario = true;
+
+  try {
+    const horario = horarioBrasil();
+
+    if (horario !== '23:00' && horario !== '08:00') {
+      return false;
+    }
+
+    const grupoId = await localizarGrupoVoid(sock);
+    if (!grupoId) return false;
+
+    const grupo = await sock.groupMetadata(grupoId);
+
+    if (!botEhAdmin(grupo, sock)) {
+      console.log('⚠️ Void Bot precisa ser administrador.');
+      return false;
+    }
+
+    const fechado = horario === '23:00';
+
+    await sock.groupSettingUpdate(
+      grupoId,
+      fechado ? 'announcement' : 'not_announcement'
+    );
+
+    await sock.sendMessage(grupoId, {
+      text: moldura(
+        '⏰ HORÁRIO AUTOMÁTICO',
+        fechado
+          ? '🌙 O grupo foi fechado às 23:00.\nAté amanhã às 08:00!'
+          : '☀️ O grupo foi aberto às 08:00.\nBom dia, pessoal!'
+      )
+    });
+
+    console.log(`⏰ Grupo Void Bot ${fechado ? 'fechado' : 'aberto'}.`);
+    return true;
+  } catch (erro) {
+    console.error('Erro no horário automático:', erro);
+    return false;
+  } finally {
+    verificandoHorario = false;
+  }
+}
+
+async function verificarHorarioProgramado(sock) {
+  const horario = horarioBrasil();
+
+  if (horario !== '23:00' && horario !== '08:00') return;
+
+  const data = new Intl.DateTimeFormat('en-CA', {
+    timeZone: FUSO,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit'
+  }).format(new Date());
+
+  const chave = `${data}-${horario}`;
+
+  if (ultimoHorarioExecutado === chave) return;
+
+  if (await controlarHorario(sock)) {
+    ultimoHorarioExecutado = chave;
+  }
+}
+
+// ═══════════════════════════════════
+// ADMINISTRAÇÃO
+// ═══════════════════════════════════
+
+async function obterGrupo(chat, sock) {
+  if (!chat.endsWith('@g.us')) return null;
+
+  try {
+    return await sock.groupMetadata(chat);
+  } catch (erro) {
+    console.error('Erro ao obter dados do grupo:', erro.message);
+    return null;
+  }
+}
+
+function participanteAdmin(metadata, jid) {
+  if (!metadata || !jid) return false;
+
+  const idsAlvo = idsDoJid(jid);
+
+  const participante = metadata.participants?.find(p => {
+    const ids = [
+      ...idsDoJid(p.id),
+      ...idsDoJid(p.lid)
+    ];
+
+    return ids.some(id => idsAlvo.includes(id));
+  });
+
+  return Boolean(participante?.admin || participante?.superadmin);
+}
+
+async function verificarAdmin(sock, chat, sender, fromMe) {
+  if (fromMe || ehDono(sender, false)) return true;
+
+  const metadata = await obterGrupo(chat, sock);
+  return participanteAdmin(metadata, sender);
+}
+
+async function verificarBotAdmin(sock, chat) {
+  const metadata = await obterGrupo(chat, sock);
+
+  if (!metadata) return false;
+
+  return (
+    participanteAdmin(metadata, sock.user?.id) ||
+    participanteAdmin(metadata, sock.user?.lid)
+  );
+}
+
+// ═══════════════════════════════════
+// MENU
+// ═══════════════════════════════════
+
+function menuVoid() {
+  return moldura(
+    '🖤 MENU VOID BOT',
+`✦ GERAIS
+.ping — Verificar funcionamento
+.menu — Mostrar comandos
+.regras — Regras do grupo
+.admins — Ver administradores
+
+✦ FIGURINHAS
+.sticker ou .s — Criar figurinha
+.figaudio — Figurinha com áudio
+
+✦ ECONOMIA
+.saldo — Consultar saldo
+.daily — Recompensa diária
+.trabalhar — Trabalhar
+.pix @pessoa 100 — Transferir VC
+.rank — Ranking
+.loja — Loja
+.apostar 100 — Apostar
+.roubar @pessoa — Tentar roubar
+.addvc 1000 — Adicionar VC
+
+✦ MODERAÇÃO
+.ban @pessoa — Remover membro
+.mute @pessoa — Silenciar membro
+.desmute @pessoa — Retirar silêncio
+.antilink on/off — Anti-link
+.gp f — Fechar grupo
+.gp a — Abrir grupo
+
+✦ HORÁRIO
+Grupo fecha às 23:00
+Grupo abre às 08:00`
+  );
+}
+
+// ═══════════════════════════════════
+// PROCESSAR MENSAGENS
+// ═══════════════════════════════════
+
+async function processarMensagem(sock, msg) {
+  try {
+    if (!msg.message) return;
+
+    const chat = msg.key.remoteJid;
+    if (!chat || chat === 'status@broadcast') return;
+
+    const sender = msg.key.participant || chat;
+    const fromMe = Boolean(msg.key.fromMe);
+    const idMensagem = msg.key.id;
+
+    if (!idMensagem || processadas.has(idMensagem)) return;
+
+    processadas.add(idMensagem);
+
+    if (processadas.size > 3000) {
+      const antigas = [...processadas].slice(0, 1000);
+      antigas.forEach(id => processadas.delete(id));
+    }
+
+    const texto = obterTexto(msg);
+    const comando = texto.split(/\s+/)[0]?.toLowerCase();
+    const ehGrupo = chat.endsWith('@g.us');
+    const dono = ehDono(sender, fromMe);
+
+    // MUTE
+    const chaveMute = `${chat}:${normalizar(sender)}`;
+
+    if (ehGrupo && muted.has(chaveMute) && !dono) {
+      try {
+        await sock.sendMessage(chat, { delete: msg.key });
+      } catch {}
+      return;
+    }
+
+    if (!texto) return;
+
+    // ANTI-LINK
+    if (
+      ehGrupo &&
+      antiLink.has(chat) &&
+      /(https?:\/\/|www\.|chat\.whatsapp\.com\/)/i.test(texto) &&
+      !dono
+    ) {
+      const metadata = await obterGrupo(chat, sock);
+
+      if (!participanteAdmin(metadata, sender)) {
+        try {
+          await sock.sendMessage(chat, { delete: msg.key });
+          await sock.sendMessage(chat, {
+            text: moldura('🚫 ANTI-LINK', 'Links não são permitidos neste grupo!')
+          });
+        } catch (erro) {
+          console.error('Erro no anti-link:', erro);
+        }
+        return;
+      }
+    }
+
+    // PING
+    if (comando === '.ping') {
+      await sock.sendMessage(chat, {
+        text: moldura('🏓 PONG!', 'Void Bot está online!\nConexão funcionando normalmente. 🖤')
+      });
+      return;
+    }
+
+    // MENU
+    if (comando === '.menu') {
+      await sock.sendMessage(chat, { text: menuVoid() });
+      return;
+    }
+
+    // REGRAS
+    if (comando === '.regras') {
+      await sock.sendMessage(chat, {
+        text: moldura(
+          '📜 REGRAS DO GRUPO',
+`1. Respeite todos os membros.
+2. Não envie spam.
+3. Não provoque brigas.
+4. Não envie links sem autorização.
+5. Respeite os administradores.
+6. Divirta-se! 🖤`
+        )
+      });
+      return;
+    }
+
+    // ADMINS
+    if (comando === '.admins' && ehGrupo) {
+      const metadata = await obterGrupo(chat, sock);
+
+      if (!metadata) {
+        await sock.sendMessage(chat, {
+          text: 'Não consegui consultar os administradores.'
+        });
+        return;
+      }
+
+      const admins = metadata.participants.filter(
+        p => p.admin || p.superadmin
+      );
+
+      await sock.sendMessage(chat, {
+        text: moldura(
+          '👑 ADMINISTRAÇÃO',
+          admins.map(p => `@${(p.id || '').split('@')[0]}`).join('\n') ||
+          'Nenhum administrador encontrado.'
+        ),
+        mentions: admins.map(p => p.id).filter(Boolean)
+      });
+      return;
+    }
+
+    // ECONOMIA
+    const comandosEconomia = [
+      '.addvc', '.saldo', '.daily', '.trabalhar',
+      '.pix', '.rank', '.loja', '.apostar', '.roubar'
+    ];
+
+    if (comandosEconomia.includes(comando)) {
+      await economiaComando(
+        sock, chat, sender, texto, comando, msg, dono
+      );
+      return;
+    }
+
+    // FIGURINHAS
+    if (comando === '.sticker' || comando === '.s') {
+      await criarSticker(sock, chat, msg);
+      return;
+    }
+
+    if (comando === '.figaudio') {
+      await criarFigAudio(sock, chat, msg);
+      return;
+    }
+
+    // MODERAÇÃO
+    const comandosModeracao = [
+      '.ban', '.mute', '.desmute', '.antilink', '.gp'
+    ];
+
+    if (!comandosModeracao.includes(comando)) return;
+
+    if (!ehGrupo) {
+      await sock.sendMessage(chat, {
+        text: 'Esse comando só funciona em grupos.'
+      });
+      return;
+    }
+
+    const autorizado = await verificarAdmin(
+      sock, chat, sender, fromMe
+    );
+
+    if (!autorizado) {
+      await sock.sendMessage(chat, {
+        text: moldura('🚫 ACESSO NEGADO', 'Somente administradores podem usar esse comando.')
+      });
+      return;
+    }
+
+    const botAdmin = await verificarBotAdmin(sock, chat);
+
+    if (!botAdmin) {
+      await sock.sendMessage(chat, {
+        text: moldura('⚠️ VOID BOT', 'Preciso ser administrador do grupo para executar essa ação.')
+      });
+      return;
+    }
+
+    const alvo = obterMencao(msg);
+
+    // BAN
+    if (comando === '.ban') {
+      if (!alvo) {
+        await sock.sendMessage(chat, {
+          text: 'Marque a pessoa que deseja remover. Exemplo: .ban @pessoa'
+        });
+        return;
+      }
+
+      if (
+        idsDoJid(alvo).some(id =>
+          [...idsDoJid(sock.user?.id), ...idsDoJid(sock.user?.lid)].includes(id)
+        )
+      ) {
+        await sock.sendMessage(chat, {
+          text: 'Não posso remover a mim mesmo!'
+        });
+        return;
+      }
+
+      await sock.groupParticipantsUpdate(chat, [alvo], 'remove');
+
+      await sock.sendMessage(chat, {
+        text: moldura('🔨 MEMBRO REMOVIDO', `O membro @${alvo.split('@')[0]} foi removido do grupo.`),
+        mentions: [alvo]
+      });
+      return;
+    }
+
+    // MUTE
+    if (comando === '.mute') {
+      if (!alvo) {
+        await sock.sendMessage(chat, {
+          text: 'Marque a pessoa que deseja silenciar.'
+        });
+        return;
+      }
+
+      muted.set(`${chat}:${normalizar(alvo)}`, true);
+
+      await sock.sendMessage(chat, {
+        text: moldura('🔇 MEMBRO SILENCIADO', `@${alvo.split('@')[0]} foi silenciado.\nAs mensagens serão apagadas enquanto o bot estiver ligado.`),
+        mentions: [alvo]
+      });
+      return;
+    }
+
+    // DESMUTE
+    if (comando === '.desmute') {
+      if (!alvo) {
+        await sock.sendMessage(chat, {
+          text: 'Marque a pessoa que deseja retirar o silêncio.'
+        });
+        return;
+      }
+
+      muted.delete(`${chat}:${normalizar(alvo)}`);
+
+      await sock.sendMessage(chat, {
+        text: moldura('🔊 SILÊNCIO REMOVIDO', `@${alvo.split('@')[0]} pode voltar a conversar!`),
+        mentions: [alvo]
+      });
+      return;
+    }
+
+    // ANTI-LINK
+    if (comando === '.antilink') {
+      const opcao = texto.split(/\s+/)[1]?.toLowerCase();
+
+      if (opcao === 'on') {
+        antiLink.add(chat);
+        await sock.sendMessage(chat, {
+          text: moldura('🔗 ANTI-LINK', 'Sistema ativado com sucesso!')
+        });
+      } else if (opcao === 'off') {
+        antiLink.delete(chat);
+        await sock.sendMessage(chat, {
+          text: moldura('🔗 ANTI-LINK', 'Sistema desativado.')
+        });
+      } else {
+        await sock.sendMessage(chat, {
+          text: 'Use .antilink on ou .antilink off'
+        });
+      }
+      return;
+    }
+
+    // ABRIR E FECHAR GRUPO
+    if (comando === '.gp') {
+      const opcao = texto.split(/\s+/)[1]?.toLowerCase();
+
+      if (opcao === 'f') {
+        await sock.groupSettingUpdate(chat, 'announcement');
+        await sock.sendMessage(chat, {
+          text: moldura('🔒 GRUPO FECHADO', 'Somente administradores podem enviar mensagens.')
+        });
+      } else if (opcao === 'a') {
+        await sock.groupSettingUpdate(chat, 'not_announcement');
+        await sock.sendMessage(chat, {
+          text: moldura('🔓 GRUPO ABERTO', 'Todos os membros podem enviar mensagens!')
+        });
+      } else {
+        await sock.sendMessage(chat, {
+          text: 'Use .gp f para fechar ou .gp a para abrir.'
+        });
+      }
+      return;
+    }
+
+  } catch (erro) {
+    console.error('Erro ao processar mensagem:', erro);
+
+    try {
+      await sock.sendMessage(msg.key.remoteJid, {
+        text: '⚠️ Ocorreu um erro ao executar esse comando.'
+      });
+    } catch {}
+  }
+}
+
+// ═══════════════════════════════════
+// INICIALIZAÇÃO
+// ═══════════════════════════════════
+
+let iniciando = false;
+
+async function iniciarBot() {
+  if (iniciando) return;
+  iniciando = true;
+
+  try {
+    await carregarEconomia();
+
+    const { state, saveCreds } =
+      await useMultiFileAuthState('./sessao');
+
+    const sock = makeWASocket({
+      auth: state,
+      logger,
+      browser: ['Void Bot', 'Chrome', '2.0.0'],
+      markOnlineOnConnect: false,
+      syncFullHistory: false
+    });
+
+    sock.ev.on('creds.update', saveCreds);
+
+    sock.ev.on('connection.update', async update => {
+      const { connection, lastDisconnect, qr } = update;
+
+      if (qr) {
+        console.log('Escaneie o QR Code abaixo:');
+        qrcode.generate(qr, { small: true });
+      }
+
+      if (connection === 'open') {
+        console.log('🖤 VOID BOT CONECTADO!');
+
+        const meusIds = [
+          ...idsDoJid(sock.user?.id),
+          ...idsDoJid(sock.user?.lid)
+        ];
+
+        meusIds.forEach(id => {
+          if (id) donoIds.add(id);
+        });
+
+        console.log('💰 Sistema de economia carregado.');
+
+        if (intervaloHorario) {
+          clearInterval(intervaloHorario);
+        }
+
+        intervaloHorario = setInterval(() => {
+          verificarHorarioProgramado(sock).catch(console.error);
+        }, 30000);
+
+        verificarHorarioProgramado(sock).catch(console.error);
+      }
+
+      if (connection === 'close') {
+        const codigo =
+          lastDisconnect?.error?.output?.statusCode;
+
+        console.log('Conexão encerrada. Código:', codigo);
+
+        if (intervaloHorario) {
+          clearInterval(intervaloHorario);
+          intervaloHorario = null;
+        }
+
+        iniciando = false;
+
+        if (codigo !== DisconnectReason.loggedOut) {
+          console.log('Tentando reconectar...');
+
+          setTimeout(() => {
+            iniciarBot().catch(console.error);
+          }, 5000);
+        } else {
+          console.log('Sessão desconectada. Será necessário conectar novamente.');
+        }
+      }
+    });
+
+    sock.ev.on('messages.upsert', async ({ messages, type }) => {
+      if (type !== 'notify' && type !== 'append') return;
+
+      for (const msg of messages) {
+        await processarMensagem(sock, msg);
+      }
+    });
+
+  } catch (erro) {
+    iniciando = false;
+    console.error('Erro ao iniciar Void Bot:', erro);
+    setTimeout(() => iniciarBot().catch(console.error), 5000);
+  }
+}
+
+iniciarBot().catch(console.error);

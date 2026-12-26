@@ -1,0 +1,44 @@
+{
+  "120363433442030126@g.us": {
+    "553175156598@s.whatsapp.net": {
+      "saldo": 1823,
+      "dailyAt": 1798205842553,
+      "workAt": 1798209984837,
+      "robAt": 0
+    },
+    "553175156598:13@s.whatsapp.net": {
+      "saldo": 19000,
+      "ultimoDaily": 0,
+      "ultimoTrabalho": 0,
+      "ultimoRoubo": 1798211306967
+    },
+    "141562843500587@lid": {
+      "saldo": 0,
+      "ultimoDaily": 0,
+      "ultimoTrabalho": 0,
+      "ultimoRoubo": 0
+    }
+  },
+  "141562843500587@lid": {
+    "553175156598:13@s.whatsapp.net": {
+      "saldo": 10000,
+      "ultimoDaily": 0,
+      "ultimoTrabalho": 0,
+      "ultimoRoubo": 0
+    },
+    "141562843500587@lid": {
+      "saldo": 100000000,
+      "daily": 0,
+      "trabalho": 0,
+      "roubo": 0
+    }
+  },
+  "47623050379469@lid": {
+    "47623050379469@lid": {
+      "saldo": 20000,
+      "daily": 0,
+      "trabalho": 0,
+      "roubo": 0
+    }
+  }
+}
