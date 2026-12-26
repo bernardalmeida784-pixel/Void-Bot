@@ -904,6 +904,76 @@ async function enviarCotacaoEuro(sock, chat) {
   }
 }
 
+
+ // ═══════════════════════════════════
+ // NEWSLETTER / MANCHETES DO DIA
+ // ═══════════════════════════════════
+
+function decodificarHtml(texto = '') {
+  return texto
+    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
+    .replace(/&amp;/g, '&')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&apos;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/&#x([\da-f]+);/gi, (_, n) => String.fromCodePoint(parseInt(n, 16)))
+    .trim();
+}
+
+async function enviarNewsletter(sock, chat) {
+  try {
+    const url = 'https://news.google.com/rss?hl=pt-BR&gl=BR&ceid=BR:pt-419';
+    const resposta = await fetch(url, {
+      headers: { 'User-Agent': 'VoidBot/1.0' },
+      signal: AbortSignal.timeout(12000)
+    });
+    if (!resposta.ok) throw new Error('Feed de notícias indisponível.');
+
+    const xml = await resposta.text();
+    const itens = [...xml.matchAll(/<item>([\s\S]*?)<\/item>/g)]
+      .slice(0, 6)
+      .map(([, item]) => {
+        const pegar = tag => {
+          const encontrado = item.match(new RegExp('<' + tag + '>([\\s\\S]*?)<\\/' + tag + '>'));
+          return encontrado ? decodificarHtml(encontrado[1]) : '';
+        };
+        return {
+          titulo: pegar('title'),
+          link: pegar('link')
+        };
+      })
+      .filter(item => item.titulo && item.link);
+
+    if (!itens.length) throw new Error('Nenhuma manchete encontrada.');
+
+    const linhas = [
+      '🗞️ PRINCIPAIS MANCHETES DO BRASIL',
+      '📅 ' + new Intl.DateTimeFormat('pt-BR', {
+        timeZone: 'America/Sao_Paulo',
+        dateStyle: 'full'
+      }).format(new Date()),
+      ''
+    ];
+
+    itens.forEach((item, i) => {
+      linhas.push(`${i + 1}. ${item.titulo}`, item.link, '');
+    });
+
+    linhas.push('Fonte: Google Notícias.');
+
+    await sock.sendMessage(chat, {
+      text: moldura('🗞️ VOID NEWS', linhas.join('\n'))
+    });
+  } catch (erro) {
+    console.error('Erro na newsletter:', erro);
+    await sock.sendMessage(chat, {
+      text: moldura('⚠️ VOID NEWS', 'Não consegui carregar as manchetes agora. Tente novamente em alguns instantes.')
+    });
+  }
+}
+
 // ═══════════════════════════════════
 // MENU
 // ═══════════════════════════════════
@@ -917,7 +987,7 @@ function menuVoid() {
 .menu — Mostrar comandos
 .clima [cidade] — Previsão do tempo
 .dolar — Cotação do dólar
-.euro — Cotação do euro
+.euro — Cotação do euro\n.noticias — Principais manchetes do dia
 .regras — Regras do grupo
 .admins — Ver administradores
 
@@ -1062,6 +1132,12 @@ async function processarMensagem(sock, msg) {
     // COTAÇÃO DO EURO
     if (comando === '.euro') {
       await enviarCotacaoEuro(sock, chat);
+      return;
+    }
+
+    // NEWSLETTER / MANCHETES DO DIA
+    if (comando === '.noticias') {
+      await enviarNewsletter(sock, chat);
       return;
     }
 
