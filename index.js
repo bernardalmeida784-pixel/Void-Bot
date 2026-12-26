@@ -993,12 +993,17 @@ function dataHoraNFL(valor) {
 
 async function enviarNFL(sock, chat) {
   try {
-    const agora = new Date();
-    const inicio = new Date(agora.getTime() - 3 * 86400000);
-    const fim = new Date(agora.getTime() + 8 * 86400000);
-    const datas = `${inicio.toISOString().slice(0,10).replace(/-/g,'')}-${fim.toISOString().slice(0,10).replace(/-/g,'')}`;
-    const url = `https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?limit=100&dates=${datas}`;
-    const resposta = await fetch(url, { headers: { 'User-Agent': 'VoidBot/1.0' }, signal: AbortSignal.timeout(12000) });
+    // Endpoint alternativo da ESPN (.web), que pode evitar bloqueios 403
+    // O scoreboard sem filtro de datas retorna a semana atual da NFL.
+    const url = 'https://site.web.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?limit=100';
+    const resposta = await fetch(url, {
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0 Safari/537.36',
+        'Accept': 'application/json, text/plain, */*',
+        'Referer': 'https://www.espn.com/'
+      },
+      signal: AbortSignal.timeout(15000)
+    });
     if (!resposta.ok) throw new Error(`ESPN respondeu HTTP ${resposta.status}`);
     const dados = await resposta.json();
     const jogos = (dados.events || []).map(evento => {
@@ -1027,7 +1032,7 @@ async function enviarNFL(sock, chat) {
     if (resultados.length) linhas.push('🏁 ÚLTIMOS RESULTADOS', ...resultados.map(j => j.linha));
     if (!linhas.length) linhas.push('A programação ainda não foi disponibilizada pela fonte.');
     linhas.push('', 'Horários de Brasília • Fonte: ESPN');
-    await sock.sendMessage(chat, { text: moldura('🏈 NFL — JOGOS E RESULTADOS', linhas.join('\n')) });
+    await sock.sendMessage(chat, { text: moldura('🏈 NFL — JOGOS E RESULTADOS', linhas.join('\\n')) });
   } catch (erro) {
     console.error('Erro ao consultar NFL:', erro);
     await sock.sendMessage(chat, { text: moldura('⚠️ NFL', 'Não consegui carregar os jogos agora. Tente novamente em alguns instantes.') });
