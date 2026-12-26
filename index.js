@@ -712,6 +712,117 @@ async function verificarBotAdmin(sock, chat) {
 }
 
 // ═══════════════════════════════════
+// PREVISÃO DO TEMPO
+// ═══════════════════════════════════
+
+function descricaoClima(codigo) {
+  const descricoes = {
+    0: 'Céu limpo',
+    1: 'Predominantemente limpo',
+    2: 'Parcialmente nublado',
+    3: 'Nublado',
+    45: 'Neblina',
+    48: 'Neblina com gelo',
+    51: 'Garoa leve',
+    53: 'Garoa moderada',
+    55: 'Garoa intensa',
+    61: 'Chuva fraca',
+    63: 'Chuva moderada',
+    65: 'Chuva forte',
+    71: 'Neve fraca',
+    73: 'Neve moderada',
+    75: 'Neve forte',
+    80: 'Pancadas de chuva fracas',
+    81: 'Pancadas de chuva moderadas',
+    82: 'Pancadas de chuva fortes',
+    95: 'Trovoadas',
+    96: 'Trovoadas com granizo',
+    99: 'Trovoadas fortes com granizo'
+  };
+
+  return descricoes[codigo] || 'Condição não identificada';
+}
+
+async function enviarPrevisaoTempo(sock, chat, texto) {
+  const cidade = texto.replace(/^\.clima\s*/i, '').trim();
+
+  if (!cidade) {
+    await sock.sendMessage(chat, {
+      text: moldura('🌦️ PREVISÃO DO TEMPO', 'Informe a cidade.\nExemplo: .clima Belo Horizonte')
+    });
+    return;
+  }
+
+  try {
+    const busca = await fetch(
+      `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(cidade)}&count=1&language=pt&format=json`
+    );
+
+    if (!busca.ok) throw new Error('Falha ao buscar cidade.');
+    const dadosCidade = await busca.json();
+    const local = dadosCidade.results?.[0];
+
+    if (!local) {
+      await sock.sendMessage(chat, {
+        text: moldura('🌦️ CIDADE NÃO ENCONTRADA', 'Confira o nome e tente novamente.\nExemplo: .clima São Paulo')
+      });
+      return;
+    }
+
+    const consulta = new URL('https://api.open-meteo.com/v1/forecast');
+    consulta.search = new URLSearchParams({
+      latitude: String(local.latitude),
+      longitude: String(local.longitude),
+      current: 'temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m',
+      daily: 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max',
+      forecast_days: '3',
+      timezone: 'auto'
+    }).toString();
+
+    const resposta = await fetch(consulta);
+    if (!resposta.ok) throw new Error('Falha ao consultar previsão.');
+    const clima = await resposta.json();
+    const atual = clima.current;
+    const dias = clima.daily;
+
+    const linhas = [
+      `📍 ${local.name}${local.admin1 ? ', ' + local.admin1 : ''}`,
+      `🌡️ Agora: ${Math.round(atual.temperature_2m)}°C (sensação de ${Math.round(atual.apparent_temperature)}°C)`,
+      `☁️ ${descricaoClima(atual.weather_code)}`,
+      `💧 Umidade: ${atual.relative_humidity_2m}%`,
+      `💨 Vento: ${Math.round(atual.wind_speed_10m)} km/h`,
+      '',
+      '📅 PRÓXIMOS DIAS'
+    ];
+
+    for (let i = 0; i < dias.time.length; i++) {
+      const data = new Date(dias.time[i] + 'T12:00:00');
+      const dia = new Intl.DateTimeFormat('pt-BR', {
+        weekday: 'short',
+        day: '2-digit',
+        month: '2-digit',
+        timeZone: 'UTC'
+      }).format(data);
+
+      linhas.push(
+        `${dia}: ${Math.round(dias.temperature_2m_min[i])}°–${Math.round(dias.temperature_2m_max[i])}°C, chuva até ${dias.precipitation_probability_max[i] ?? 0}% — ${descricaoClima(dias.weather_code[i])}`
+      );
+    }
+
+    linhas.push('', 'Fonte: Open-Meteo');
+
+    await sock.sendMessage(chat, {
+      text: moldura('🌦️ PREVISÃO DO TEMPO', linhas.join('\n'))
+    });
+  } catch (erro) {
+    console.error('Erro na previsão do tempo:', erro);
+    await sock.sendMessage(chat, {
+      text: moldura('⚠️ CLIMA INDISPONÍVEL', 'Não consegui consultar a previsão agora. Tente novamente em instantes.')
+    });
+  }
+}
+
+// ═══════════════════════════════════
 // MENU
 // ═══════════════════════════════════
 
@@ -721,6 +832,7 @@ function menuVoid() {
 `✦ GERAIS
 .ping — Verificar funcionamento
 .menu — Mostrar comandos
+.clima [cidade] — Previsão do tempo
 .regras — Regras do grupo
 .admins — Ver administradores
 
@@ -827,6 +939,12 @@ async function processarMensagem(sock, msg) {
     // MENU
     if (comando === '.menu') {
       await sock.sendMessage(chat, { text: menuVoid() });
+      return;
+    }
+
+    // PREVISÃO DO TEMPO
+    if (comando === '.clima') {
+      await enviarPrevisaoTempo(sock, chat, texto);
       return;
     }
 
