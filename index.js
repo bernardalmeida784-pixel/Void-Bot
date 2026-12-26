@@ -11,6 +11,7 @@ import { sendSoundSticker } from 'wa-sound-sticker';
 import { Sticker, StickerTypes } from 'wa-sticker-formatter';
 import pino from 'pino';
 import { iniciarPaginaQr } from './qr-web.js';
+import { iniciarExtras, processarExtras, boasVindas } from './extras.js';
 
 import {
   writeFile,
@@ -1120,44 +1121,58 @@ function menuVoid() {
 .reiniciar — Reiniciar o bot (dono)
 .menu — Mostrar comandos
 .clima [cidade] — Previsão do tempo
-.dolar — Cotação do dólar
-.euro — Cotação do euro\n.noticias — Principais manchetes do dia
-.receitas — Ver todas as receitas
-.comidas — Receitas de comidas
-.sobremesas — Receitas de sobremesas
-.lanches — Lanches e salgados
-.saladas — Saladas
-.bebidas — Bebidas
-.receita [nome] — Ver uma receita (ex.: brownie)
-.regras — Regras do grupo
-.admins — Ver administradores
+.dolar / .euro — Cotações
+.noticias — Manchetes
+.nfl — Jogos e resultados da NFL
+.receitas — Catálogo de receitas
+.receita [nome] — Ver receita
+.regras / .admins — Informações do grupo
 
-✦ FIGURINHAS
-.sticker ou .s — Criar figurinha
+✦ VOID ADMIN
+.ban @pessoa — Remover membro
+.mute / .desmute @pessoa — Silenciar/retirar silêncio
+.antilink on/off — Bloquear links
+.antispam on/off — Proteção contra spam
+.advertir @pessoa — Advertência
+.advertencias @pessoa — Consultar advertências
+.marcar [mensagem] — Marcar todos (admin)
+.boasvindas on/off — Mensagem de entrada
+.gp f/a — Fechar/abrir grupo manualmente
+
+✦ VOID FUN
+.dado — Rolar dado
+.ppt pedra/papel/tesoura — Jogo
+.quiz / .responder [resposta] — Quiz
+.piada — Contar piada
+.ship @pessoa — Compatibilidade
+.level / .perfil — Seu nível
+.rankxp — Ranking de XP
+
+✦ VOID AI
+.ia [pergunta] — Conversar com IA
+.resumir [texto] — Resumir
+.explicar [assunto] — Explicar
+.corrigir [texto] — Corrigir texto
+.codigo [dúvida] — Ajuda com programação
+.imagem [descrição] — Criar imagem
+.traduzir [idioma] [texto] — Traduzir
+
+✦ VOID STICKERS
+.sticker / .s — Criar figurinha
 .figaudio — Figurinha com áudio
 
-✦ ECONOMIA
-.saldo — Consultar saldo
-.daily — Recompensa diária
-.trabalhar — Trabalhar
+✦ VOID ECONOMY
+.saldo / .daily / .trabalhar
 .pix @pessoa 100 — Transferir VC
-.rank — Ranking
-.loja — Loja
-.apostar 100 — Apostar
-.roubar @pessoa — Tentar roubar
-.addvc 1000 — Adicionar VC
+.rank / .loja / .apostar / .roubar
+.addvc 1000 — Adicionar VC (dono)
 
-✦ MODERAÇÃO
-.ban @pessoa — Remover membro
-.mute @pessoa — Silenciar membro
-.desmute @pessoa — Retirar silêncio
-.antilink on/off — Anti-link
-.gp f — Fechar grupo
-.gp a — Abrir grupo
+✦ XP
+Mensagens no grupo concedem XP com limite por minuto.
 
-✦ HORÁRIO
-Grupo fecha às 23:00
-Grupo abre às 08:00`
+✦ CONFIGURAÇÃO
+A IA exige GEMINI_API_KEY na Railway.
+O grupo continua aberto 24 horas.`
   );
 }
 
@@ -1201,6 +1216,9 @@ async function processarMensagem(sock, msg) {
     }
 
     if (!texto) return;
+
+    const extrasHandled = await processarExtras(sock, msg, { chat, sender, texto, comando, ehGrupo });
+    if (extrasHandled) return;
 
     // ANTI-LINK
     if (
@@ -1529,6 +1547,7 @@ async function iniciarBot() {
 
   try {
     await carregarEconomia();
+    await iniciarExtras();
 
     const { state, saveCreds } =
       await useMultiFileAuthState('./sessao');
@@ -1542,6 +1561,10 @@ async function iniciarBot() {
     });
 
     sock.ev.on('creds.update', saveCreds);
+
+    sock.ev.on('group-participants.update', update => {
+      boasVindas(sock, update).catch(erro => console.error('Erro nas boas-vindas:', erro));
+    });
 
     sock.ev.on('connection.update', async update => {
       const { connection, lastDisconnect, qr } = update;
@@ -1580,15 +1603,7 @@ async function iniciarBot() {
 
         console.log('💰 Sistema de economia carregado.');
 
-        if (intervaloHorario) {
-          clearInterval(intervaloHorario);
-        }
-
-        intervaloHorario = setInterval(() => {
-          verificarHorarioProgramado(sock).catch(console.error);
-        }, 30000);
-
-        verificarHorarioProgramado(sock).catch(console.error);
+        console.log('🕒 Grupo permanece aberto 24 horas; fechamento automático desativado.');
       }
 
       if (connection === 'close') {
