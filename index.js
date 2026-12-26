@@ -8,8 +8,7 @@ import makeWASocket, {
 import { sendSoundSticker } from 'wa-sound-sticker';
 import { Sticker, StickerTypes } from 'wa-sticker-formatter';
 import pino from 'pino';
-import qrcode from 'qrcode-terminal';
-import { iniciarPaginaQr, atualizarQr, linkDoQr } from './qr-web.js';
+import { iniciarPaginaQr } from './qr-web.js';
 
 import {
   writeFile,
@@ -1058,6 +1057,7 @@ async function processarMensagem(sock, msg) {
 // ═══════════════════════════════════
 
 let iniciando = false;
+let solicitandoCodigoPareamento = false;
 
 async function iniciarBot() {
   if (iniciando) return;
@@ -1082,11 +1082,23 @@ async function iniciarBot() {
     sock.ev.on('connection.update', async update => {
       const { connection, lastDisconnect, qr } = update;
 
-      if (qr) {
-        console.log('Escaneie o QR Code abaixo:');
-        qrcode.generate(qr, { small: true });
-        atualizarQr(qr);
-        console.log('Ou abra o QR Code menor em:', linkDoQr());
+      if (qr && !state.creds.registered && !solicitandoCodigoPareamento) {
+        const telefone = (process.env.PHONE_NUMBER || '').replace(/\D/g, '');
+
+        if (!telefone) {
+          console.log('⚠️ Configure PHONE_NUMBER nas variáveis da Railway com DDI + DDD, somente números.');
+          console.log('Use seu próprio número, com código do país e DDD.');
+        } else {
+          solicitandoCodigoPareamento = true;
+          try {
+            const codigo = await sock.requestPairingCode(telefone);
+            console.log('🔐 CÓDIGO DE PAREAMENTO DO WHATSAPP:', codigo);
+            console.log('No celular: Aparelhos conectados > Conectar com número de telefone.');
+          } catch (erro) {
+            solicitandoCodigoPareamento = false;
+            console.error('❌ Não foi possível gerar o código de pareamento:', erro);
+          }
+        }
       }
 
       if (connection === 'open') {
