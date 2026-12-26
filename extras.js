@@ -1,0 +1,312 @@
+import { readFile, writeFile, rename } from 'fs/promises';
+
+const ARQUIVO = './void-extras.json';
+let dados = { grupos: {} };
+const ultimosXp = new Map();
+const mensagens = new Map();
+const quizzes = new Map();
+let filaSalvamento = Promise.resolve();
+
+const piadas = [
+  'Por que o livro de matemática ficou triste? Porque tinha muitos problemas.',
+  'O que o zero disse para o oito? Belo cinto!',
+  'Por que o computador foi ao médico? Porque estava com vírus.',
+  'Qual é o contrário de volátil? Vem cá sobrinho.',
+  'O que a impressora falou para a outra? Essa folha é sua ou é impressão minha?'
+];
+
+const perguntas = [
+  { q: 'Qual é o maior planeta do Sistema Solar?', a: ['jupiter', 'júpiter'] },
+  { q: 'Quantos lados tem um hexágono?', a: ['6', 'seis'] },
+  { q: 'Qual é a capital do Brasil?', a: ['brasilia', 'brasília'] },
+  { q: 'Qual animal é conhecido como rei da selva?', a: ['leao', 'leão'] },
+  { q: 'Quanto é 9 x 7?', a: ['63', 'sessenta e tres', 'sessenta e três'] }
+];
+
+function moldura(titulo, texto) {
+  return `╭━━〔 ${titulo} 〕━━╮\n${texto}\n╰━━━━━━ ✦ VOID BOT ✦━━━━━━╯`;
+}
+function norm(jid = '') { return String(jid).split(':')[0].toLowerCase(); }
+function limpar(s = '') {
+  return String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+}
+function grupo(chat) {
+  if (!dados.grupos[chat]) dados.grupos[chat] = { users: {}, antispam: false, boasvindas: true, advertencias: {} };
+  const g = dados.grupos[chat];
+  g.users ||= {}; g.advertencias ||= {};
+  return g;
+}
+function usuario(chat, jid) {
+  const g = grupo(chat);
+  if (!g.users[jid]) g.users[jid] = { xp: 0 };
+  return g.users[jid];
+}
+function nivel(xp) { return Math.floor(Math.sqrt(Math.max(0, xp) / 100)) + 1; }
+function salvar() {
+  filaSalvamento = filaSalvamento.then(async () => {
+    const tmp = ARQUIVO + '.tmp';
+    await writeFile(tmp, JSON.stringify(dados, null, 2));
+    await rename(tmp, ARQUIVO);
+  }).catch(err => console.error('Erro ao salvar recursos extras:', err));
+  return filaSalvamento;
+}
+export async function iniciarExtras() {
+  try {
+    const salvo = JSON.parse(await readFile(ARQUIVO, 'utf8'));
+    if (salvo && typeof salvo === 'object' && salvo.grupos) dados = salvo;
+  } catch (e) {
+    if (e.code !== 'ENOENT') console.error('Erro ao carregar recursos extras:', e);
+    await salvar();
+  }
+}
+async function ehAdmin(sock, chat, jid) {
+  try {
+    const meta = await sock.groupMetadata(chat);
+    const p = meta.participants?.find(x => norm(x.id) === norm(jid) || norm(x.lid) === norm(jid));
+    return Boolean(p?.admin || p?.superadmin);
+  } catch { return false; }
+}
+async function chamarGemini(pergunta) {
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) return 'A IA ainda não foi configurada. O dono precisa adicionar GEMINI_API_KEY nas variáveis da Railway.';
+  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(key)}`;
+  const r = await fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ contents: [{ parts: [{ text: String(pergunta).slice(0, 7000) }] }] }),
+    signal: AbortSignal.timeout(25000)
+  });
+  if (!r.ok) throw new Error('IA respondeu HTTP ' + r.status);
+  const j = await r.json();
+  return j.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('\n').trim() || 'Não consegui gerar uma resposta.';
+}
+async function mandarIA(sock, chat, titulo, prompt) {
+  try {
+    await sock.sendMessage(chat, { text: moldura(titulo, 'Pensando... 🧠') });
+    const resposta = await chamarGemini(prompt);
+    await sock.sendMessage(chat, { text: moldura(titulo, resposta.slice(0, 3500)) });
+  } catch (e) {
+    console.error('Erro na IA:', e);
+    await sock.sendMessage(chat, { text: moldura('⚠️ VOID AI', 'Não consegui consultar a IA agora. Tente novamente mais tarde.') });
+  }
+}
+async function traduzir(sock, chat, texto) {
+  const partes = texto.trim().split(/\s+/);
+  const idioma = (partes[1] || 'en').toLowerCase();
+  const frase = partes.slice(2).join(' ');
+  if (!frase) {
+    await sock.sendMessage(chat, { text: moldura('🌎 TRADUTOR', 'Use .traduzir en Olá mundo\nIdiomas comuns: en, es, pt, fr, de.') });
+    return;
+  }
+  try {
+    const url = 'https://api.mymemory.translated.net/get?' + new URLSearchParams({ q: frase.slice(0, 450), langpair: 'pt|' + idioma });
+    const r = await fetch(url, { signal: AbortSignal.timeout(12000) });
+    if (!r.ok) throw new Error('Tradutor indisponível');
+    const j = await r.json();
+    const resultado = j.responseData?.translatedText;
+    if (!resultado) throw new Error('Sem tradução');
+    await sock.sendMessage(chat, { text: moldura('🌎 TRADUÇÃO PT → ' + idioma.toUpperCase(), resultado) });
+  } catch (e) {
+    await sock.sendMessage(chat, { text: moldura('⚠️ TRADUTOR', 'Não consegui traduzir agora. Tente novamente.') });
+  }
+}
+
+export async function boasVindas(sock, update) {
+  if (update.action !== 'add' || !update.id) return;
+  const g = grupo(update.id);
+  if (!g.boasvindas) return;
+  const nomes = (update.participants || []).map(p => String(p).split('@')[0]);
+  if (!nomes.length) return;
+  const mentions = update.participants;
+  const linhas = nomes.map(n => '👋 Seja bem-vindo(a), @' + n + '!');
+  await sock.sendMessage(update.id, { text: moldura('🖤 NOVO MEMBRO', linhas.join('\n') + '\nLeia as regras com .regras e aproveite o grupo!'), mentions });
+}
+
+export async function processarExtras(sock, msg, ctx) {
+  const { chat, sender, texto, comando, ehGrupo } = ctx;
+  if (!ehGrupo || !chat.endsWith('@g.us')) return false;
+  const g = grupo(chat);
+  const agora = Date.now();
+
+  if (texto && g.antispam && !(await ehAdmin(sock, chat, sender))) {
+    const chave = chat + ':' + norm(sender);
+    const historico = (mensagens.get(chave) || []).filter(t => agora - t < 8000);
+    historico.push(agora);
+    mensagens.set(chave, historico);
+    if (historico.length >= 5) {
+      try { await sock.sendMessage(chat, { delete: msg.key }); } catch {}
+      mensagens.set(chave, []);
+      await sock.sendMessage(chat, { text: moldura('🛡️ ANTI-SPAM', 'Pare de enviar mensagens repetidas tão rápido.') });
+      return true;
+    }
+  }
+
+  if (texto) {
+    const chaveXp = chat + ':' + norm(sender);
+    if (agora - (ultimosXp.get(chaveXp) || 0) > 60000) {
+      usuario(chat, sender).xp += Math.floor(Math.random() * 11) + 10;
+      ultimosXp.set(chaveXp, agora);
+      await salvar();
+    }
+  }
+
+  if (!comando) return false;
+  const partes = texto.trim().split(/\s+/);
+  const argumento = partes.slice(1).join(' ');
+  const mencao = msg.message?.extendedTextMessage?.contextInfo?.mentionedJid?.[0] || null;
+
+  if (comando === '.level' || comando === '.perfil') {
+    const u = usuario(chat, mencao || sender);
+    const lv = nivel(u.xp);
+    const proximo = lv * lv * 100;
+    await sock.sendMessage(chat, { text: moldura('⭐ VOID LEVEL', `Membro: @${(mencao || sender).split('@')[0]}\nNível: ${lv}\nXP: ${u.xp}\nPróximo nível: ${proximo - u.xp} XP`), mentions: [mencao || sender] });
+    return true;
+  }
+  if (comando === '.rankxp') {
+    const ranking = Object.entries(g.users).sort((a,b) => b[1].xp - a[1].xp).slice(0, 10);
+    const linhas = ranking.map(([id,u],i) => `${i+1}º @${id.split('@')[0]} — Nv. ${nivel(u.xp)} (${u.xp} XP)`);
+    await sock.sendMessage(chat, { text: moldura('🏆 RANKING DE XP', linhas.join('\n') || 'Ainda não há participantes.'), mentions: ranking.map(([id]) => id) });
+    return true;
+  }
+  if (comando === '.antispam' || comando === '.boasvindas') {
+    if (!(await ehAdmin(sock, chat, sender))) {
+      await sock.sendMessage(chat, { text: moldura('🚫 ACESSO NEGADO', 'Somente administradores podem alterar essa configuração.') });
+      return true;
+    }
+    const valor = limpar(partes[1] || '');
+    if (!['on','off'].includes(valor)) {
+      await sock.sendMessage(chat, { text: 'Use ' + comando + ' on ou ' + comando + ' off.' });
+      return true;
+    }
+    if (comando === '.antispam') g.antispam = valor === 'on';
+    else g.boasvindas = valor === 'on';
+    await salvar();
+    await sock.sendMessage(chat, { text: moldura('⚙️ CONFIGURAÇÃO ATUALIZADA', (comando === '.antispam' ? 'Anti-spam' : 'Boas-vindas') + (valor === 'on' ? ' ativado.' : ' desativado.')) });
+    return true;
+  }
+  if (comando === '.advertir' || comando === '.advertencias') {
+    if (!(await ehAdmin(sock, chat, sender))) {
+      await sock.sendMessage(chat, { text: moldura('🚫 ACESSO NEGADO', 'Somente administradores podem usar esse comando.') });
+      return true;
+    }
+    if (!mencao) {
+      await sock.sendMessage(chat, { text: 'Marque alguém. Exemplo: .advertir @pessoa' });
+      return true;
+    }
+    const id = norm(mencao);
+    if (comando === '.advertir') g.advertencias[id] = (g.advertencias[id] || 0) + 1;
+    await salvar();
+    await sock.sendMessage(chat, { text: moldura('⚠️ ADVERTÊNCIAS', `@ ${id.split('@')[0]} tem ${g.advertencias[id] || 0} advertência(s).\nCom 3, a equipe deve revisar o caso.`), mentions: [mencao] });
+    return true;
+  }
+  if (comando === '.marcar') {
+    if (!(await ehAdmin(sock, chat, sender))) {
+      await sock.sendMessage(chat, { text: moldura('🚫 ACESSO NEGADO', 'Somente administradores podem marcar todos.') });
+      return true;
+    }
+    try {
+      const meta = await sock.groupMetadata(chat);
+      const ids = (meta.participants || []).map(p => p.id).filter(Boolean);
+      for (let i = 0; i < ids.length; i += 40) {
+        const bloco = ids.slice(i, i + 40);
+        await sock.sendMessage(chat, { text: moldura('📢 ATENÇÃO, GRUPO!', argumento || 'Mensagem para todos os membros.'), mentions: bloco });
+      }
+    } catch {
+      await sock.sendMessage(chat, { text: 'Não consegui consultar os membros do grupo.' });
+    }
+    return true;
+  }
+  if (comando === '.dado') {
+    await sock.sendMessage(chat, { text: moldura('🎲 DADO', 'Você tirou: ' + (Math.floor(Math.random()*6)+1)) });
+    return true;
+  }
+  if (comando === '.ppt') {
+    const escolha = limpar(partes[1] || '');
+    const opcoes = ['pedra','papel','tesoura'];
+    if (!opcoes.includes(escolha)) {
+      await sock.sendMessage(chat, { text: 'Use .ppt pedra, .ppt papel ou .ppt tesoura.' });
+      return true;
+    }
+    const bot = opcoes[Math.floor(Math.random()*3)];
+    const ganhou = escolha === bot ? 'Empate!' : (escolha === 'pedra' && bot === 'tesoura' || escolha === 'papel' && bot === 'pedra' || escolha === 'tesoura' && bot === 'papel') ? 'Você ganhou! 🎉' : 'O Void Bot ganhou! 😈';
+    await sock.sendMessage(chat, { text: moldura('✊ PEDRA, PAPEL E TESOURA', `Você: ${escolha}\nVoid: ${bot}\n${ganhou}`) });
+    return true;
+  }
+  if (comando === '.quiz') {
+    const q = perguntas[Math.floor(Math.random()*perguntas.length)];
+    quizzes.set(chat, { resposta: q.a.map(limpar), criador: sender, vence: agora + 60000 });
+    await sock.sendMessage(chat, { text: moldura('🧠 QUIZ VOID', q.q + '\nResponda com .responder sua resposta (60 segundos).') });
+    return true;
+  }
+  if (comando === '.responder') {
+    const q = quizzes.get(chat);
+    if (!q || q.vence < agora) {
+      await sock.sendMessage(chat, { text: 'Não há quiz ativo. Digite .quiz para começar.' });
+    } else if (q.resposta.includes(limpar(argumento))) {
+      quizzes.delete(chat);
+      await sock.sendMessage(chat, { text: moldura('🏆 RESPOSTA CERTA!', 'Parabéns, @' + sender.split('@')[0] + '!'), mentions: [sender] });
+    } else {
+      await sock.sendMessage(chat, { text: 'Ainda não! Tente de novo.' });
+    }
+    return true;
+  }
+  if (comando === '.piada') {
+    await sock.sendMessage(chat, { text: moldura('😂 PIADA VOID', piadas[Math.floor(Math.random()*piadas.length)]) });
+    return true;
+  }
+  if (comando === '.ship') {
+    let alvo = mencao;
+    if (!alvo) {
+      try {
+        const meta = await sock.groupMetadata(chat);
+        const membros = (meta.participants || []).map(p => p.id).filter(id => norm(id) !== norm(sender));
+        alvo = membros[Math.floor(Math.random()*membros.length)];
+      } catch {}
+    }
+    if (!alvo) {
+      await sock.sendMessage(chat, { text: 'Não consegui escolher um par.' });
+      return true;
+    }
+    const pct = Math.floor(Math.random()*101);
+    await sock.sendMessage(chat, { text: moldura('💘 VOID SHIP', `@${sender.split('@')[0]} + @${alvo.split('@')[0]}\nCompatibilidade: ${pct}% ${pct > 75 ? '💞' : pct > 40 ? '💗' : '💔'}`), mentions: [sender, alvo] });
+    return true;
+  }
+  if (comando === '.traduzir') {
+    await traduzir(sock, chat, texto);
+    return true;
+  }
+  if (['.ia','.resumir','.explicar','.corrigir','.codigo'].includes(comando)) {
+    if (!argumento) {
+      await sock.sendMessage(chat, { text: 'Escreva o texto ou a pergunta depois do comando.' });
+      return true;
+    }
+    const instrucoes = {
+      '.ia': argumento,
+      '.resumir': 'Resuma em português, de forma clara e curta: ' + argumento,
+      '.explicar': 'Explique em português, com linguagem simples: ' + argumento,
+      '.corrigir': 'Corrija a gramática e a ortografia, mantendo o sentido: ' + argumento,
+      '.codigo': 'Ajude com programação. Explique e dê um exemplo seguro: ' + argumento
+    };
+    await mandarIA(sock, chat, '🧠 VOID AI', instrucoes[comando]);
+    return true;
+  }
+  if (comando === '.imagem') {
+    if (!argumento) {
+      await sock.sendMessage(chat, { text: 'Use .imagem descrição do que deseja criar.' });
+      return true;
+    }
+    try {
+      const prompt = argumento.slice(0, 300);
+      const url = 'https://image.pollinations.ai/prompt/' + encodeURIComponent(prompt) + '?width=768&height=768&nologo=true';
+      const r = await fetch(url, { signal: AbortSignal.timeout(45000) });
+      if (!r.ok) throw new Error('Gerador respondeu HTTP ' + r.status);
+      const buffer = Buffer.from(await r.arrayBuffer());
+      await sock.sendMessage(chat, { image: buffer, caption: '🖼️ Imagem criada pelo Void Bot' });
+    } catch (e) {
+      console.error('Erro ao gerar imagem:', e);
+      await sock.sendMessage(chat, { text: moldura('⚠️ VOID IMAGE', 'O gerador de imagens está indisponível no momento.') });
+    }
+    return true;
+  }
+  return false;
+}
