@@ -1,0 +1,549 @@
+{
+  "lasanha": {
+    "nome": "🍝 LASANHA À BOLONHESA",
+    "categoria": "comida",
+    "ingredientes": [
+      "500 g de massa para lasanha",
+      "500 g de carne moída",
+      "1 cebola picada",
+      "2 dentes de alho",
+      "2 sachês de molho de tomate",
+      "300 g de muçarela",
+      "200 g de presunto (opcional)",
+      "Sal, pimenta e azeite"
+    ],
+    "preparo": [
+      "Refogue cebola e alho no azeite.",
+      "Acrescente a carne e cozinhe até perder a cor rosada.",
+      "Junte o molho, tempere e cozinhe por 10 minutos.",
+      "Em um refratário, alterne molho, massa, queijo e presunto.",
+      "Finalize com molho e muçarela.",
+      "Leve ao forno a 180 °C pelo tempo indicado na embalagem da massa, até borbulhar. Peça ajuda de um adulto."
+    ]
+  },
+  "strogonoff": {
+    "nome": "🍗 STROGONOFF DE FRANGO",
+    "categoria": "comida",
+    "ingredientes": [
+      "500 g de peito de frango em cubos",
+      "1/2 cebola picada",
+      "1 colher de óleo",
+      "2 colheres de ketchup",
+      "1 colher de mostarda",
+      "1 caixa de creme de leite",
+      "Sal e páprica"
+    ],
+    "preparo": [
+      "Refogue a cebola no óleo.",
+      "Acrescente o frango e cozinhe completamente.",
+      "Junte ketchup, mostarda e temperos.",
+      "Desligue o fogo e misture o creme de leite.",
+      "Sirva com arroz e batata palha."
+    ]
+  },
+  "feijoada": {
+    "nome": "🥘 FEIJOADA SIMPLES",
+    "categoria": "comida",
+    "ingredientes": [
+      "500 g de feijão preto",
+      "300 g de carne-seca dessalgada",
+      "250 g de linguiça calabresa",
+      "1 cebola",
+      "3 dentes de alho",
+      "2 folhas de louro",
+      "Sal a gosto"
+    ],
+    "preparo": [
+      "Deixe o feijão de molho por 8 a 12 horas e descarte a água.",
+      "Cozinhe o feijão com água e louro até começar a amaciar.",
+      "Em outra panela, refogue cebola e alho e doure as carnes.",
+      "Junte as carnes ao feijão e cozinhe até tudo ficar macio.",
+      "Ajuste o sal e sirva com arroz e couve. Use panela de pressão somente com ajuda de adulto."
+    ]
+  },
+  "pao_queijo": {
+    "nome": "🧀 PÃO DE QUEIJO",
+    "categoria": "lanche",
+    "ingredientes": [
+      "500 g de polvilho azedo",
+      "250 ml de leite",
+      "100 ml de óleo",
+      "2 ovos",
+      "250 g de queijo meia-cura ralado",
+      "1 colher (chá) de sal"
+    ],
+    "preparo": [
+      "Aqueça leite, óleo e sal até começar a ferver; peça ajuda de adulto.",
+      "Despeje sobre o polvilho e misture com cuidado.",
+      "Quando amornar, acrescente ovos e queijo.",
+      "Modele bolinhas com as mãos.",
+      "Asse em forno preaquecido a 180 °C por cerca de 25 minutos."
+    ]
+  },
+  "coxinha": {
+    "nome": "🍗 COXINHA DE FRANGO",
+    "categoria": "lanche",
+    "ingredientes": [
+      "2 xícaras de caldo de frango",
+      "2 xícaras de farinha de trigo",
+      "1 colher de manteiga",
+      "2 xícaras de frango cozido e desfiado",
+      "1/2 cebola",
+      "Farinha de rosca e óleo para fritar"
+    ],
+    "preparo": [
+      "Refogue a cebola e misture o frango desfiado para o recheio.",
+      "Ferva o caldo com a manteiga.",
+      "Adicione a farinha de uma vez e mexa até formar uma massa.",
+      "Espere amornar, abra porções, recheie e modele.",
+      "Passe em água ou ovo e farinha de rosca.",
+      "A fritura deve ser feita por um adulto, em óleo quente, até dourar."
+    ]
+  },
+  "pizza": {
+    "nome": "🍕 PIZZA CASEIRA",
+    "categoria": "lanche",
+    "ingredientes": [
+      "2 xícaras de farinha de trigo",
+      "1 colher (chá) de fermento biológico seco",
+      "3/4 de xícara de água morna",
+      "1 colher (sopa) de azeite",
+      "1/2 colher (chá) de sal",
+      "Molho de tomate, muçarela e cobertura a gosto"
+    ],
+    "preparo": [
+      "Misture farinha, fermento e sal.",
+      "Adicione água e azeite e sove até ficar macia.",
+      "Cubra e deixe crescer por cerca de 1 hora.",
+      "Abra a massa em uma forma untada.",
+      "Espalhe molho, queijo e a cobertura.",
+      "Asse a 220 °C por 12 a 18 minutos, com ajuda de adulto."
+    ]
+  },
+  "hamburguer": {
+    "nome": "🍔 HAMBÚRGUER CASEIRO",
+    "categoria": "lanche",
+    "ingredientes": [
+      "500 g de carne moída",
+      "Sal e pimenta",
+      "4 pães de hambúrguer",
+      "4 fatias de queijo",
+      "Alface, tomate e molhos"
+    ],
+    "preparo": [
+      "Divida a carne em quatro porções e modele discos.",
+      "Tempere os dois lados com sal e pimenta.",
+      "Um adulto deve grelhar em frigideira quente até o centro ficar completamente cozido.",
+      "Coloque o queijo para derreter.",
+      "Monte nos pães com salada e molhos."
+    ]
+  },
+  "macarrao_alho_oleo": {
+    "nome": "🍝 MACARRÃO ALHO E ÓLEO",
+    "categoria": "comida",
+    "ingredientes": [
+      "250 g de espaguete",
+      "4 dentes de alho fatiados",
+      "4 colheres de azeite",
+      "Sal",
+      "Salsinha picada"
+    ],
+    "preparo": [
+      "Cozinhe o macarrão em água fervente com sal até ficar al dente.",
+      "Reserve um pouco da água do cozimento e escorra.",
+      "Doure levemente o alho no azeite, sem queimar.",
+      "Junte o macarrão e um pouco da água reservada.",
+      "Finalize com salsinha e sirva."
+    ]
+  },
+  "pure_batata": {
+    "nome": "🥔 PURÊ DE BATATA",
+    "categoria": "comida",
+    "ingredientes": [
+      "500 g de batatas",
+      "2 colheres de manteiga",
+      "1/2 xícara de leite",
+      "Sal e noz-moscada"
+    ],
+    "preparo": [
+      "Descasque e corte as batatas em pedaços.",
+      "Cozinhe em água até ficarem bem macias.",
+      "Escorra e amasse ainda quentes.",
+      "Misture manteiga e leite aos poucos.",
+      "Tempere com sal e noz-moscada."
+    ]
+  },
+  "farofa": {
+    "nome": "🥘 FAROFA DE CEBOLA",
+    "categoria": "comida",
+    "ingredientes": [
+      "2 xícaras de farinha de mandioca",
+      "2 colheres de manteiga",
+      "1 cebola fatiada",
+      "Sal e cheiro-verde"
+    ],
+    "preparo": [
+      "Derreta a manteiga em uma frigideira.",
+      "Refogue a cebola até ficar macia e dourada.",
+      "Acrescente a farinha aos poucos, mexendo.",
+      "Toste por alguns minutos e ajuste o sal.",
+      "Finalize com cheiro-verde."
+    ]
+  },
+  "tapioca": {
+    "nome": "🫓 TAPIOCA DE QUEIJO",
+    "categoria": "lanche",
+    "ingredientes": [
+      "4 colheres de goma de tapioca hidratada",
+      "2 fatias de queijo",
+      "Orégano opcional"
+    ],
+    "preparo": [
+      "Aqueça uma frigideira antiaderente em fogo médio.",
+      "Espalhe a goma formando uma camada uniforme.",
+      "Quando unir, vire com cuidado.",
+      "Coloque o queijo e dobre ao meio.",
+      "Aqueça até o queijo derreter."
+    ]
+  },
+  "omelete": {
+    "nome": "🍳 OMELETE SIMPLES",
+    "categoria": "comida",
+    "ingredientes": [
+      "2 ovos",
+      "2 colheres de leite",
+      "2 colheres de queijo ralado",
+      "Sal e cheiro-verde",
+      "Um fio de azeite"
+    ],
+    "preparo": [
+      "Bata os ovos com leite, queijo e temperos.",
+      "Aqueça uma frigideira untada.",
+      "Despeje a mistura e cozinhe em fogo baixo.",
+      "Quando firmar, dobre ao meio e termine de cozinhar."
+    ]
+  },
+  "salada_ceasar": {
+    "nome": "🥗 SALADA CAESAR",
+    "categoria": "salada",
+    "ingredientes": [
+      "1 pé de alface romana",
+      "1 peito de frango cozido e grelhado",
+      "1/2 xícara de croutons",
+      "Parmesão ralado",
+      "Molho Caesar pronto ou caseiro"
+    ],
+    "preparo": [
+      "Lave e seque bem as folhas.",
+      "Corte o frango já cozido em tiras.",
+      "Misture alface, frango e croutons.",
+      "Adicione o molho aos poucos.",
+      "Finalize com parmesão."
+    ]
+  },
+  "guacamole": {
+    "nome": "🥑 GUACAMOLE",
+    "categoria": "salada",
+    "ingredientes": [
+      "2 abacates maduros",
+      "1 tomate sem sementes",
+      "1/2 cebola picada",
+      "Suco de 1 limão",
+      "Coentro, sal e pimenta"
+    ],
+    "preparo": [
+      "Amasse a polpa do abacate com um garfo.",
+      "Misture tomate, cebola e coentro.",
+      "Tempere com limão, sal e pimenta.",
+      "Sirva com torradas ou nachos."
+    ]
+  },
+  "mousse_maracuja": {
+    "nome": "🍮 MOUSSE DE MARACUJÁ",
+    "categoria": "sobremesa",
+    "ingredientes": [
+      "1 lata de leite condensado",
+      "1 caixa de creme de leite",
+      "1 xícara de suco concentrado de maracujá"
+    ],
+    "preparo": [
+      "Coloque todos os ingredientes no liquidificador.",
+      "Bata até ficar cremoso.",
+      "Distribua em taças.",
+      "Leve à geladeira por pelo menos 3 horas.",
+      "Sirva gelado."
+    ]
+  },
+  "pudim": {
+    "nome": "🍮 PUDIM DE LEITE",
+    "categoria": "sobremesa",
+    "ingredientes": [
+      "1 lata de leite condensado",
+      "2 medidas da lata de leite",
+      "3 ovos",
+      "1 xícara de açúcar para a calda"
+    ],
+    "preparo": [
+      "Um adulto deve preparar a calda: derreta o açúcar até dourar e espalhe na forma.",
+      "Bata leite condensado, leite e ovos.",
+      "Despeje na forma caramelizada e cubra com papel-alumínio.",
+      "Asse em banho-maria a 180 °C por cerca de 1 hora e 30 minutos.",
+      "Espere esfriar e leve à geladeira antes de desenformar."
+    ]
+  },
+  "cookies": {
+    "nome": "🍪 COOKIES DE CHOCOLATE",
+    "categoria": "sobremesa",
+    "ingredientes": [
+      "1 e 1/2 xícara de farinha",
+      "100 g de manteiga",
+      "1/2 xícara de açúcar mascavo",
+      "1/4 xícara de açúcar",
+      "1 ovo",
+      "1/2 colher (chá) de bicarbonato",
+      "1 xícara de gotas de chocolate"
+    ],
+    "preparo": [
+      "Misture manteiga e açúcares até formar um creme.",
+      "Junte o ovo e misture.",
+      "Acrescente farinha e bicarbonato.",
+      "Incorpore as gotas de chocolate.",
+      "Faça bolinhas e coloque em assadeira, deixando espaço.",
+      "Asse a 180 °C por 10 a 12 minutos. Peça ajuda de adulto com o forno."
+    ]
+  },
+  "bolo_chocolate": {
+    "nome": "🍫 BOLO DE CHOCOLATE",
+    "categoria": "sobremesa",
+    "ingredientes": [
+      "2 xícaras de farinha",
+      "1 e 1/2 xícara de açúcar",
+      "1 xícara de chocolate em pó",
+      "3 ovos",
+      "1 xícara de leite",
+      "1/2 xícara de óleo",
+      "1 colher (sopa) de fermento"
+    ],
+    "preparo": [
+      "Misture farinha, açúcar e chocolate em uma tigela.",
+      "Adicione ovos, leite e óleo e mexa até ficar homogêneo.",
+      "Incorpore o fermento delicadamente.",
+      "Despeje em forma untada.",
+      "Asse a 180 °C por cerca de 35 minutos. Faça o teste do palito com ajuda de adulto."
+    ]
+  },
+  "brigadeiro_milho": {
+    "nome": "🌽 BOLO DE MILHO",
+    "categoria": "sobremesa",
+    "ingredientes": [
+      "1 lata de milho escorrido",
+      "1 lata de leite",
+      "3 ovos",
+      "1/2 lata de óleo",
+      "1 lata de açúcar",
+      "1 lata de fubá",
+      "1 colher (sopa) de fermento"
+    ],
+    "preparo": [
+      "Use a lata de milho como medida para os demais ingredientes líquidos e secos.",
+      "Bata milho, leite, ovos, óleo e açúcar no liquidificador.",
+      "Acrescente fubá e bata novamente.",
+      "Misture o fermento com uma colher.",
+      "Asse em forma untada a 180 °C por cerca de 40 minutos. Peça ajuda de adulto."
+    ]
+  },
+  "arroz_doce": {
+    "nome": "🍚 ARROZ-DOCE",
+    "categoria": "sobremesa",
+    "ingredientes": [
+      "1 xícara de arroz",
+      "1 litro de leite",
+      "1/2 xícara de açúcar",
+      "1 pau de canela",
+      "Casca de limão (opcional)",
+      "Canela em pó"
+    ],
+    "preparo": [
+      "Cozinhe o arroz em água até ficar macio.",
+      "Adicione leite, açúcar, canela em pau e casca de limão.",
+      "Cozinhe em fogo baixo, mexendo para não grudar.",
+      "Quando ficar cremoso, desligue e retire a canela e a casca.",
+      "Sirva morno ou gelado com canela em pó."
+    ]
+  },
+  "vitamina_banana": {
+    "nome": "🍌 VITAMINA DE BANANA",
+    "categoria": "bebida",
+    "ingredientes": [
+      "2 bananas maduras",
+      "2 copos de leite gelado",
+      "1 colher de aveia",
+      "Mel ou açúcar a gosto (opcional)"
+    ],
+    "preparo": [
+      "Coloque todos os ingredientes no liquidificador.",
+      "Bata até ficar homogêneo.",
+      "Sirva imediatamente."
+    ]
+  },
+  "limonada": {
+    "nome": "🍋 LIMONADA",
+    "categoria": "bebida",
+    "ingredientes": [
+      "3 limões",
+      "1 litro de água gelada",
+      "Açúcar a gosto",
+      "Gelo"
+    ],
+    "preparo": [
+      "Esprema os limões e coe o suco.",
+      "Misture com a água gelada.",
+      "Adoce a gosto e acrescente gelo.",
+      "Sirva na hora para evitar amargar."
+    ]
+  },
+  "chocolate_quente": {
+    "nome": "☕ CHOCOLATE QUENTE",
+    "categoria": "bebida",
+    "ingredientes": [
+      "2 xícaras de leite",
+      "2 colheres de chocolate em pó",
+      "1 colher de açúcar",
+      "1 colher (chá) de amido de milho"
+    ],
+    "preparo": [
+      "Dissolva o amido em um pouco de leite frio.",
+      "Misture com o restante do leite, chocolate e açúcar.",
+      "Leve ao fogo baixo mexendo até engrossar levemente.",
+      "Sirva quente, com cuidado."
+    ]
+  },
+  "crepioca": {
+    "nome": "🥞 CREPIOCA",
+    "categoria": "lanche",
+    "ingredientes": [
+      "1 ovo",
+      "2 colheres de goma de tapioca",
+      "1 pitada de sal",
+      "Queijo para rechear"
+    ],
+    "preparo": [
+      "Misture o ovo, a tapioca e o sal.",
+      "Despeje em frigideira antiaderente aquecida.",
+      "Cozinhe dos dois lados até firmar.",
+      "Recheie com queijo e dobre."
+    ]
+  },
+  "batata_rustica": {
+    "nome": "🥔 BATATA RÚSTICA",
+    "categoria": "lanche",
+    "ingredientes": [
+      "4 batatas médias",
+      "2 colheres de azeite",
+      "Páprica",
+      "Alho em pó",
+      "Sal e alecrim"
+    ],
+    "preparo": [
+      "Lave bem as batatas e corte em gomos.",
+      "Misture com azeite e temperos.",
+      "Espalhe em assadeira sem amontoar.",
+      "Asse a 220 °C por 35 a 45 minutos, virando na metade. Peça ajuda de adulto."
+    ]
+  },
+  "frango_assado": {
+    "nome": "🍗 FRANGO ASSADO",
+    "categoria": "comida",
+    "ingredientes": [
+      "1 kg de coxas e sobrecoxas",
+      "Suco de 1 limão",
+      "3 dentes de alho",
+      "2 colheres de azeite",
+      "Páprica, sal e pimenta"
+    ],
+    "preparo": [
+      "Tempere o frango com limão, alho, azeite e temperos.",
+      "Deixe na geladeira por pelo menos 30 minutos.",
+      "Disponha em assadeira sem sobrepor.",
+      "Asse a 200 °C por 40 a 50 minutos, até dourar e cozinhar completamente.",
+      "Um adulto deve manusear o forno."
+    ]
+  },
+  "carne_panela": {
+    "nome": "🥩 CARNE DE PANELA",
+    "categoria": "comida",
+    "ingredientes": [
+      "700 g de acém em cubos",
+      "1 cebola",
+      "2 dentes de alho",
+      "2 tomates",
+      "2 batatas",
+      "1 cenoura",
+      "Sal, pimenta e óleo"
+    ],
+    "preparo": [
+      "Doure a carne em uma panela com um fio de óleo.",
+      "Junte cebola, alho e tomate e refogue.",
+      "Acrescente água até quase cobrir e tempere.",
+      "Cozinhe até a carne ficar macia; panela de pressão somente com adulto.",
+      "Adicione batata e cenoura e cozinhe até amaciarem."
+    ]
+  },
+  "cuscuz": {
+    "nome": "🌽 CUSCUZ NORDESTINO",
+    "categoria": "comida",
+    "ingredientes": [
+      "2 xícaras de flocão de milho",
+      "1 xícara de água",
+      "1/2 colher (chá) de sal",
+      "Manteiga para servir"
+    ],
+    "preparo": [
+      "Misture flocão, água e sal.",
+      "Deixe hidratar por 10 minutos.",
+      "Coloque na cuscuzeira sem apertar demais.",
+      "Cozinhe no vapor por cerca de 10 minutos, com ajuda de adulto.",
+      "Finalize com manteiga."
+    ]
+  },
+  "salpicao": {
+    "nome": "🥗 SALPICÃO DE FRANGO",
+    "categoria": "salada",
+    "ingredientes": [
+      "2 xícaras de frango cozido e desfiado",
+      "1 cenoura ralada",
+      "1 maçã picada",
+      "1/2 lata de milho",
+      "1/2 xícara de maionese",
+      "Batata palha",
+      "Sal e limão"
+    ],
+    "preparo": [
+      "Misture frango, cenoura, maçã e milho.",
+      "Tempere com sal e algumas gotas de limão.",
+      "Adicione maionese até dar liga.",
+      "Leve à geladeira por 30 minutos.",
+      "Finalize com batata palha na hora de servir."
+    ]
+  },
+  "torta_liquidificador": {
+    "nome": "🥧 TORTA DE LIQUIDIFICADOR",
+    "categoria": "lanche",
+    "ingredientes": [
+      "2 xícaras de leite",
+      "2 ovos",
+      "1/2 xícara de óleo",
+      "2 xícaras de farinha",
+      "1 colher (sopa) de fermento",
+      "Sal",
+      "Recheio cozido de frango ou legumes"
+    ],
+    "preparo": [
+      "Bata leite, ovos, óleo, farinha e sal.",
+      "Acrescente o fermento e misture rapidamente.",
+      "Despeje metade da massa em forma untada.",
+      "Espalhe o recheio já cozido e cubra com o restante.",
+      "Asse a 180 °C por 35 a 45 minutos. Peça ajuda de adulto."
+    ]
+  }
+}
