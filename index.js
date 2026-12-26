@@ -978,6 +978,63 @@ async function enviarNewsletter(sock, chat) {
 
 
 // ═══════════════════════════════════
+// NFL — PROGRAMAÇÃO E RESULTADOS
+// ═══════════════════════════════════
+
+function dataHoraNFL(valor) {
+  return new Intl.DateTimeFormat('pt-BR', {
+    timeZone: FUSO,
+    day: '2-digit',
+    month: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit'
+  }).format(new Date(valor));
+}
+
+async function enviarNFL(sock, chat) {
+  try {
+    const agora = new Date();
+    const inicio = new Date(agora.getTime() - 3 * 86400000);
+    const fim = new Date(agora.getTime() + 8 * 86400000);
+    const datas = `${inicio.toISOString().slice(0,10).replace(/-/g,'')}-${fim.toISOString().slice(0,10).replace(/-/g,'')}`;
+    const url = `https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard?limit=100&dates=${datas}`;
+    const resposta = await fetch(url, { headers: { 'User-Agent': 'VoidBot/1.0' }, signal: AbortSignal.timeout(12000) });
+    if (!resposta.ok) throw new Error(`ESPN respondeu HTTP ${resposta.status}`);
+    const dados = await resposta.json();
+    const jogos = (dados.events || []).map(evento => {
+      const partida = evento.competitions?.[0];
+      const times = partida?.competitors || [];
+      const visitante = times.find(t => t.homeAway === 'away');
+      const mandante = times.find(t => t.homeAway === 'home');
+      if (!visitante || !mandante) return null;
+      const encerrado = Boolean(partida.status?.type?.completed);
+      const aoVivo = partida.status?.type?.state === 'in';
+      const placar = t => t?.score ?? '0';
+      const estado = encerrado ? 'FINAL' : aoVivo ? '🔴 AO VIVO' : dataHoraNFL(evento.date);
+      return {
+        data: new Date(evento.date).getTime(),
+        encerrado,
+        aoVivo,
+        linha: `${estado} | ${visitante.team?.abbreviation || visitante.team?.displayName} ${encerrado || aoVivo ? placar(visitante) : ''} x ${encerrado || aoVivo ? placar(mandante) : ''} ${mandante.team?.abbreviation || mandante.team?.displayName}`
+      };
+    }).filter(Boolean).sort((a,b) => a.data-b.data);
+    const resultados = jogos.filter(j => j.encerrado).slice(-8).reverse();
+    const aoVivo = jogos.filter(j => j.aoVivo);
+    const proximos = jogos.filter(j => !j.encerrado && !j.aoVivo).slice(0,12);
+    const linhas = [];
+    if (aoVivo.length) linhas.push('🔴 JOGOS AO VIVO', ...aoVivo.map(j => j.linha), '');
+    if (proximos.length) linhas.push('📅 PRÓXIMOS JOGOS', ...proximos.map(j => j.linha), '');
+    if (resultados.length) linhas.push('🏁 ÚLTIMOS RESULTADOS', ...resultados.map(j => j.linha));
+    if (!linhas.length) linhas.push('A programação ainda não foi disponibilizada pela fonte.');
+    linhas.push('', 'Horários de Brasília • Fonte: ESPN');
+    await sock.sendMessage(chat, { text: moldura('🏈 NFL — JOGOS E RESULTADOS', linhas.join('\n')) });
+  } catch (erro) {
+    console.error('Erro ao consultar NFL:', erro);
+    await sock.sendMessage(chat, { text: moldura('⚠️ NFL', 'Não consegui carregar os jogos agora. Tente novamente em alguns instantes.') });
+  }
+}
+
+// ═══════════════════════════════════
 // RECEITAS
 // ═══════════════════════════════════
 
@@ -1220,8 +1277,14 @@ async function processarMensagem(sock, msg) {
       return;
     }
 
+    // NFL: PROGRAMAÇÃO E RESULTADOS
+    if (comando === '.nfl') {
+      await enviarNFL(sock, chat);
+      return;
+    }
+
     // RECEITAS
-    if (['.receitas', '.comidas', '.sobremesas', '.receita'].includes(comando)) {
+    if (['.receitas', '.comidas', '.sobremesas', '.lanches', '.saladas', '.bebidas', '.receita'].includes(comando)) {
       await enviarReceitas(sock, chat, comando, texto);
       return;
     }
