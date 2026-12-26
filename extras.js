@@ -72,27 +72,42 @@ async function ehAdmin(sock, chat, jid) {
     return Boolean(p?.admin || p?.superadmin);
   } catch { return false; }
 }
-async function chamarGemini(pergunta) {
-  const key = process.env.GEMINI_API_KEY;
-  if (!key) return 'A IA ainda não foi configurada. O dono precisa adicionar GEMINI_API_KEY nas variáveis da Railway.';
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(key)}`;
-  const r = await fetch(url, {
+async function chamarGroq(pergunta) {
+  const key = process.env.GROQ_API_KEY;
+  if (!key) return 'A IA ainda não foi configurada. O dono precisa adicionar GROQ_API_KEY nas variáveis da Railway.';
+  const modelo = process.env.GROQ_MODEL || 'llama-3.3-70b-versatile';
+  const r = await fetch('https://api.groq.com/openai/v1/chat/completions', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ contents: [{ parts: [{ text: String(pergunta).slice(0, 7000) }] }] }),
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': 'Bearer ' + key
+    },
+    body: JSON.stringify({
+      model: modelo,
+      messages: [
+        { role: 'system', content: 'Você é a Void AI, assistente do grupo Void Bot. Responda em português brasileiro, com clareza, educação e objetividade.' },
+        { role: 'user', content: String(pergunta).slice(0, 7000) }
+      ],
+      temperature: 0.7,
+      max_completion_tokens: 1200
+    }),
     signal: AbortSignal.timeout(25000)
   });
-  if (!r.ok) throw new Error('IA respondeu HTTP ' + r.status);
+  if (!r.ok) {
+    const detalhe = await r.text().catch(() => '');
+    console.error('Groq API HTTP ' + r.status + ':', detalhe.slice(0, 1000));
+    throw new Error('Groq API respondeu HTTP ' + r.status);
+  }
   const j = await r.json();
-  return j.candidates?.[0]?.content?.parts?.map(p => p.text || '').join('\n').trim() || 'Não consegui gerar uma resposta.';
+  return j.choices?.[0]?.message?.content?.trim() || 'Não consegui gerar uma resposta.';
 }
 async function mandarIA(sock, chat, titulo, prompt) {
   try {
     await sock.sendMessage(chat, { text: moldura(titulo, 'Pensando... 🧠') });
-    const resposta = await chamarGemini(prompt);
+    const resposta = await chamarGroq(prompt);
     await sock.sendMessage(chat, { text: moldura(titulo, resposta.slice(0, 3500)) });
   } catch (e) {
-    console.error('Erro na IA:', e);
+    console.error('Erro na Groq AI:', e);
     await sock.sendMessage(chat, { text: moldura('⚠️ VOID AI', 'Não consegui consultar a IA agora. Tente novamente mais tarde.') });
   }
 }
