@@ -253,7 +253,7 @@ export async function processarExtras(sock, msg, ctx) {
     await sock.sendMessage(chat, { text: moldura('⚠️ ADVERTÊNCIAS', `@ ${id.split('@')[0]} tem ${g.advertencias[id] || 0} advertência(s).\nCom 3, a equipe deve revisar o caso.`), mentions: [mencao] });
     return true;
   }
-  if (comando === '.marcar') {
+  if (comando === '.marcar' || comando === '.totag') {
     if (!(await ehAdmin(sock, chat, sender))) {
       await sock.sendMessage(chat, { text: moldura('🚫 ACESSO NEGADO', 'Somente administradores podem marcar todos.') });
       return true;
@@ -263,7 +263,7 @@ export async function processarExtras(sock, msg, ctx) {
       const ids = (meta.participants || []).map(p => p.id).filter(Boolean);
       for (let i = 0; i < ids.length; i += 40) {
         const bloco = ids.slice(i, i + 40);
-        await sock.sendMessage(chat, { text: moldura('📢 ATENÇÃO, GRUPO!', argumento || 'Mensagem para todos os membros.'), mentions: bloco });
+        await sock.sendMessage(chat, { text: moldura(comando === '.totag' ? '📣 TO TAG' : '📢 ATENÇÃO, GRUPO!', argumento || 'Mensagem para todos os membros.'), mentions: bloco });
       }
     } catch {
       await sock.sendMessage(chat, { text: 'Não consegui consultar os membros do grupo.' });
