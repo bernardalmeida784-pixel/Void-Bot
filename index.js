@@ -1172,7 +1172,7 @@ function menuVoid() {
 Mensagens no grupo concedem XP com limite por minuto.
 
 ✦ CONFIGURAÇÃO
-A IA exige GEMINI_API_KEY na Railway.
+A Void AI usa a API Groq; modelo principal: GPT-OSS 20B. A cota depende da conta configurada na Railway.
 O grupo continua aberto 24 horas.`
   );
 }
