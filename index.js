@@ -1135,7 +1135,7 @@ function menuVoid() {
 .antispam on/off — Proteção contra spam
 .advertir @pessoa — Advertência
 .advertencias @pessoa — Consultar advertências
-.marcar [mensagem] — Marcar todos (admin)
+.marcar [mensagem] — Marcar todos (admin)\n.totag [mensagem] — Enviar mensagem marcando todos (admin)
 .boasvindas on/off — Mensagem de entrada
 .gp f/a — Fechar/abrir grupo manualmente
 
