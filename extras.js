@@ -169,11 +169,43 @@ export async function boasVindas(sock, update) {
   if (update.action !== 'add' || !update.id) return;
   const g = grupo(update.id);
   if (!g.boasvindas) return;
-  const nomes = (update.participants || []).map(p => String(p).split('@')[0]);
+
+  const participantes = update.participants || [];
+  const nomes = participantes.map(p => String(p).split('@')[0]);
   if (!nomes.length) return;
-  const mentions = update.participants;
+
   const linhas = nomes.map(n => '👋 Seja bem-vindo(a), @' + n + '!');
-  await sock.sendMessage(update.id, { text: moldura('🖤 NOVO MEMBRO', linhas.join('\n') + '\nLeia as regras com .regras e aproveite o grupo!'), mentions });
+  const apresentacao = [
+    linhas.join('\n'),
+    '',
+    '🖤 Você chegou ao VOID BOT!',
+    'Este grupo reúne ferramentas, jogos, informações e recursos de inteligência artificial.',
+    '',
+    '📚 CONHEÇA O MENU',
+    '• Gerais: .menu, .ping, .clima, .dolar, .euro, .noticias, .nfl e receitas.',
+    '• Void AI: .ia, .resumir, .explicar, .corrigir, .codigo, .imagem e .traduzir.',
+    '• Diversão: .dado, .ppt, .quiz, .piada, .ship e sistema de níveis.',
+    '• Figurinhas: .sticker, .toimg e .figaudio.',
+    '• Economia: .saldo, .daily, .trabalhar, .pix, .rank e outros.',
+    '• Administração: ferramentas de moderação e organização para a equipe.',
+    '',
+    '🤖 COMO USAR',
+    'Digite .menu para ver a lista completa. Use o comando seguido das informações pedidas; por exemplo: .clima Rio de Janeiro.',
+    'Digite .regras para consultar as regras e .admins para conhecer a equipe.',
+    '',
+    '🛡️ FUNCIONAMENTO DO GRUPO',
+    '• O grupo fica aberto 24 horas.',
+    '• Respeite todos, evite spam e não envie links sem autorização.',
+    '• Comandos administrativos são exclusivos dos administradores.',
+    '• Use a Void AI com responsabilidade e respeite os outros membros.',
+    '',
+    'Aproveite o grupo e seja bem-vindo(a)! 🖤'
+  ].join('\n');
+
+  await sock.sendMessage(update.id, {
+    text: moldura('🖤 APRESENTAÇÃO DO VOID BOT', apresentacao),
+    mentions: participantes
+  });
 }
 
 export async function processarExtras(sock, msg, ctx) {
