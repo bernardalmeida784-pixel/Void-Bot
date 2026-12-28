@@ -72,12 +72,11 @@ async function ehAdmin(sock, chat, jid) {
     return Boolean(p?.admin || p?.superadmin);
   } catch { return false; }
 }
+
 async function chamarGroq(pergunta) {
   const key = process.env.GROQ_API_KEY;
   if (!key) return 'A IA ainda não foi configurada. O dono precisa adicionar GROQ_API_KEY nas variáveis da Railway.';
 
-  // Se o modelo principal atingir a cota (HTTP 429), tenta os modelos de reserva.
-  // A lista pode ser personalizada pela variável GROQ_FALLBACK_MODELS.
   const principal = process.env.GROQ_MODEL || 'openai/gpt-oss-20b';
   const reservas = (process.env.GROQ_FALLBACK_MODELS || 'openai/gpt-oss-120b,qwen/qwen3.8-27b')
     .split(',')
@@ -108,32 +107,40 @@ async function chamarGroq(pergunta) {
         signal: AbortSignal.timeout(25000)
       });
 
-      if (r.status === 429 && i < modelos.length - 1) {
-        const detalhe = await r.text().catch(() => '');
-        console.warn('Cota/limite atingido no modelo ' + modelo + '. Alternando para ' + modelos[i + 1] + '.');
-        ultimoErro = new Error('Limite Groq HTTP 429 no modelo ' + modelo + ': ' + detalhe.slice(0, 300));
-        continue;
-      }
       if (!r.ok) {
         const detalhe = await r.text().catch(() => '');
-        console.error('Groq API HTTP ' + r.status + ' no modelo ' + modelo + ':', detalhe.slice(0, 1000));
-        throw new Error('Groq API respondeu HTTP ' + r.status + ' no modelo ' + modelo);
+        const tentarReserva = [408, 409, 425, 429, 500, 502, 503, 504].includes(r.status);
+        ultimoErro = new Error('Groq HTTP ' + r.status + ' no modelo ' + modelo + ': ' + detalhe.slice(0, 250));
+        if (tentarReserva && i < modelos.length - 1) {
+          console.warn('Modelo ' + modelo + ' indisponível/limitado (HTTP ' + r.status + '). Tentando ' + modelos[i + 1] + '.');
+          continue;
+        }
+        throw ultimoErro;
       }
+
       const j = await r.json();
       const resposta = j.choices?.[0]?.message?.content?.trim();
       if (resposta) {
         if (i > 0) console.log('Void AI respondeu usando o modelo reserva: ' + modelo);
         return resposta;
       }
-      throw new Error('A Groq não retornou conteúdo no modelo ' + modelo);
-    } catch (e) {
-      ultimoErro = e;
-      // Só tenta outro modelo automaticamente quando a cota/rate limit foi excedida.
-      if (!String(e.message || '').includes('HTTP 429') || i === modelos.length - 1) throw e;
+      ultimoErro = new Error('A Groq não retornou conteúdo no modelo ' + modelo);
+      if (i < modelos.length - 1) continue;
+      throw ultimoErro;
+    } catch (erro) {
+      ultimoErro = erro;
+      const redeOuTimeout = erro.name === 'TypeError' || erro.name === 'AbortError' ||
+        erro.name === 'TimeoutError' || /fetch failed|timeout|network/i.test(String(erro.message || ''));
+      if (redeOuTimeout && i < modelos.length - 1) {
+        console.warn('Falha de conexão com o modelo ' + modelo + '. Tentando modelo reserva: ' + modelos[i + 1] + '.');
+        continue;
+      }
+      throw erro;
     }
   }
   throw ultimoErro || new Error('Todos os modelos de IA estão indisponíveis.');
 }
+
 async function mandarIA(sock, chat, titulo, prompt) {
   try {
     await sock.sendMessage(chat, { text: moldura(titulo, 'Pensando... 🧠') });
