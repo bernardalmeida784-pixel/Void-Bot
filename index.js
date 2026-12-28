@@ -143,10 +143,8 @@ function bloquearLoopDeComando(chat, sender, texto) {
     .filter(item => agora - item.tempo < 15000);
   const repeticoes = recentes.filter(item => item.assinatura === assinatura).length;
   if (repeticoes >= 2 || recentes.length >= 10) {
-    const ultimoAviso = avisosAntiLoop.get(chave) || 0;
-    if (agora - ultimoAviso > 10000) avisosAntiLoop.set(chave, agora);
     historicoComandos.set(chave, recentes);
-    return agora - ultimoAviso > 10000;
+    return true;
   }
   recentes.push({ assinatura, tempo: agora });
   historicoComandos.set(chave, recentes);
@@ -1351,7 +1349,12 @@ async function processarMensagem(sock, msg) {
     if (!texto) return;
 
     if (comando?.startsWith('.') && bloquearLoopDeComando(chat, sender, texto)) {
-      await sock.sendMessage(chat, { text: moldura('🛡️ ANTI-LOOP', 'Detectei comandos repetidos em sequência. Aguarde alguns segundos antes de tentar novamente.') });
+      const chaveAviso = chat + ':' + normalizar(sender);
+      const ultimoAviso = avisosAntiLoop.get(chaveAviso) || 0;
+      if (Date.now() - ultimoAviso > 10000) {
+        avisosAntiLoop.set(chaveAviso, Date.now());
+        await sock.sendMessage(chat, { text: moldura('🛡️ ANTI-LOOP', 'Detectei comandos repetidos em sequência. Aguarde alguns segundos antes de tentar novamente.') });
+      }
       return;
     }
 
