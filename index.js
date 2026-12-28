@@ -138,7 +138,7 @@ function obterMensagemComMidia(msg) {
 function bloquearLoopDeComando(chat, sender, texto) {
   const agora = Date.now();
   const chave = chat + ':' + normalizar(sender);
-  const assinatura = texto.trim().toLowerCase().replace(/\\s+/g, ' ').slice(0, 180);
+  const assinatura = texto.trim().toLowerCase().replace(/\s+/g, ' ').slice(0, 180);
   const recentes = (historicoComandos.get(chave) || [])
     .filter(item => agora - item.tempo < 15000);
   const repeticoes = recentes.filter(item => item.assinatura === assinatura).length;
@@ -613,7 +613,7 @@ async function baixarVideoDoLink(link) {
 async function criarFigAudio(sock, chat, msg, texto = '') {
   let arquivo = null;
   try {
-    const link = texto.trim().split(/\\s+/).slice(1).join(' ').trim();
+    const link = texto.trim().split(/\s+/).slice(1).join(' ').trim();
     let buffer;
     let extensao = '.mp4';
     if (link) {
