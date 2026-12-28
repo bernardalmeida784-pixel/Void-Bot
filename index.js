@@ -17,12 +17,16 @@ import {
   writeFile,
   readFile,
   unlink,
-  rename
+  rename,
+  readdir,
+  stat
 } from 'fs/promises';
 
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { randomUUID } from 'crypto';
+import { lookup } from 'dns/promises';
+import { isIP } from 'net';
 
 // ═══════════════════════════════════
 // CONFIGURAÇÕES
@@ -43,6 +47,8 @@ let ultimoHorarioExecutado = '';
 const muted = new Map();
 const antiLink = new Set();
 const processadas = new Set();
+const historicoComandos = new Map();
+const avisosAntiLoop = new Map();
 
 // ═══════════════════════════════════
 // FUNÇÕES GERAIS
@@ -126,6 +132,56 @@ function obterMensagemComMidia(msg) {
     },
     message: contexto.quotedMessage
   };
+}
+
+
+function bloquearLoopDeComando(chat, sender, texto) {
+  const agora = Date.now();
+  const chave = chat + ':' + normalizar(sender);
+  const assinatura = texto.trim().toLowerCase().replace(/\\s+/g, ' ').slice(0, 180);
+  const recentes = (historicoComandos.get(chave) || [])
+    .filter(item => agora - item.tempo < 15000);
+  const repeticoes = recentes.filter(item => item.assinatura === assinatura).length;
+  if (repeticoes >= 2 || recentes.length >= 10) {
+    const ultimoAviso = avisosAntiLoop.get(chave) || 0;
+    if (agora - ultimoAviso > 10000) avisosAntiLoop.set(chave, agora);
+    historicoComandos.set(chave, recentes);
+    return agora - ultimoAviso > 10000;
+  }
+  recentes.push({ assinatura, tempo: agora });
+  historicoComandos.set(chave, recentes);
+  if (historicoComandos.size > 2500) {
+    for (const [id, itens] of historicoComandos) {
+      if (!itens.length || agora - itens[itens.length - 1].tempo > 60000) {
+        historicoComandos.delete(id);
+        avisosAntiLoop.delete(id);
+      }
+      if (historicoComandos.size <= 2000) break;
+    }
+  }
+  return false;
+}
+
+async function limparCacheTemporario() {
+  try {
+    const agora = Date.now();
+    const arquivos = await readdir(tmpdir());
+    let removidos = 0;
+    for (const nome of arquivos) {
+      if (!nome.startsWith('void-')) continue;
+      const caminho = join(tmpdir(), nome);
+      try {
+        const info = await stat(caminho);
+        if (info.isFile() && agora - info.mtimeMs > 2 * 60 * 60 * 1000) {
+          await unlink(caminho);
+          removidos++;
+        }
+      } catch {}
+    }
+    console.log('🧹 Limpeza de cache temporário concluída. Arquivos removidos:', removidos);
+  } catch (erro) {
+    console.warn('Não foi possível limpar o cache temporário:', erro.message);
+  }
 }
 
 function esperar(ms) {
@@ -482,57 +538,133 @@ async function criarSticker(sock, chat, msg) {
 // FIGAUDIO
 // ═══════════════════════════════════
 
-async function criarFigAudio(sock, chat, msg) {
+
+function ipPrivado(ip) {
+  if (isIP(ip) === 4) {
+    const p = ip.split('.').map(Number);
+    return p[0] === 0 || p[0] === 10 || p[0] === 127 ||
+      (p[0] === 100 && p[1] >= 64 && p[1] <= 127) ||
+      (p[0] === 169 && p[1] === 254) ||
+      (p[0] === 172 && p[1] >= 16 && p[1] <= 31) ||
+      (p[0] === 192 && p[1] === 168) ||
+      (p[0] === 192 && p[1] === 0 && p[2] === 0) ||
+      (p[0] === 198 && (p[1] === 18 || p[1] === 19)) ||
+      p[0] >= 224;
+  }
+  const v6 = ip.toLowerCase();
+  return v6 === '::' || v6 === '::1' || v6.startsWith('fc') ||
+    v6.startsWith('fd') || /^fe[89ab]/.test(v6) ||
+    v6.startsWith('ff') || v6.startsWith('::ffff:');
+}
+
+async function validarUrlPublica(valor) {
+  let url;
+  try { url = new URL(valor); } catch { throw new Error('Link inválido.'); }
+  if (url.protocol !== 'https:' || url.username || url.password) {
+    throw new Error('Use um link HTTPS público e direto para o vídeo.');
+  }
+  const host = url.hostname.toLowerCase();
+  if (!host || host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local')) {
+    throw new Error('Esse endereço não é permitido.');
+  }
+  const literal = isIP(host);
+  const enderecos = literal ? [{ address: host }] : await lookup(host, { all: true });
+  if (!enderecos.length || enderecos.some(item => ipPrivado(item.address))) {
+    throw new Error('O link aponta para um endereço privado ou não permitido.');
+  }
+  return url;
+}
+
+async function baixarVideoDoLink(link) {
+  let url = await validarUrlPublica(link);
+  let resposta;
+  for (let tentativa = 0; tentativa < 4; tentativa++) {
+    resposta = await fetch(url, {
+      redirect: 'manual',
+      signal: AbortSignal.timeout(30000),
+      headers: { 'User-Agent': 'VoidBot/2.0 media-fetcher' }
+    });
+    if ([301, 302, 303, 307, 308].includes(resposta.status)) {
+      const destino = resposta.headers.get('location');
+      if (!destino || tentativa === 3) throw new Error('O link redirecionou muitas vezes.');
+      url = await validarUrlPublica(new URL(destino, url).toString());
+      continue;
+    }
+    break;
+  }
+  if (!resposta?.ok) throw new Error('Não consegui acessar o vídeo (HTTP ' + (resposta?.status || 'erro') + ').');
+  const tipo = (resposta.headers.get('content-type') || '').split(';')[0].toLowerCase();
+  if (!(tipo.startsWith('video/') || tipo === 'application/octet-stream' || tipo === 'binary/octet-stream')) {
+    throw new Error('O link precisa apontar diretamente para um arquivo de vídeo, não para uma página.');
+  }
+  const tamanho = Number(resposta.headers.get('content-length') || 0);
+  const limite = 30 * 1024 * 1024;
+  if (tamanho > limite) throw new Error('O vídeo ultrapassa o limite de 30 MB.');
+  const partes = [];
+  let total = 0;
+  for await (const parte of resposta.body) {
+    total += parte.length;
+    if (total > limite) throw new Error('O vídeo ultrapassa o limite de 30 MB.');
+    partes.push(Buffer.from(parte));
+  }
+  if (!total) throw new Error('O link retornou um arquivo vazio.');
+  const extensao = tipo === 'video/webm' ? '.webm' : tipo === 'video/quicktime' ? '.mov' : '.mp4';
+  return { buffer: Buffer.concat(partes), extensao };
+}
+
+async function criarFigAudio(sock, chat, msg, texto = '') {
   let arquivo = null;
-
   try {
-    const midia = obterMensagemComMidia(msg);
-    const video = midia?.message?.videoMessage;
-
-    if (!video) {
-      await sock.sendMessage(chat, {
-        text: moldura(
-          '🎬 VOID FIGAUDIO',
-          'Envie um vídeo com áudio e escreva .figaudio na legenda, ou responda ao vídeo com .figaudio.'
-        )
-      });
-      return;
+    const link = texto.trim().split(/\\s+/).slice(1).join(' ').trim();
+    let buffer;
+    let extensao = '.mp4';
+    if (link) {
+      const baixado = await baixarVideoDoLink(link);
+      buffer = baixado.buffer;
+      extensao = baixado.extensao;
+    } else {
+      const midia = obterMensagemComMidia(msg);
+      const video = midia?.message?.videoMessage;
+      if (!video) {
+        await sock.sendMessage(chat, {
+          text: moldura('🎬 VOID FIGAUDIO', 'Envie um vídeo com .figaudio na legenda, responda a um vídeo com .figaudio ou use .figaudio https://link-direto-do-video.mp4.')
+        });
+        return;
+      }
+      const tamanho = Number(video.fileLength || 0);
+      if (tamanho > 30 * 1024 * 1024) {
+        await sock.sendMessage(chat, { text: moldura('⚠️ VOID FIGAUDIO', 'O vídeo ultrapassa o limite de 30 MB.') });
+        return;
+      }
+      buffer = await downloadMediaMessage(
+        midia,
+        'buffer',
+        {},
+        { logger, reuploadRequest: sock.updateMediaMessage }
+      );
     }
 
     await sock.sendMessage(chat, {
-      text: moldura('🎬 VOID FIGAUDIO', 'Recebi seu vídeo!\nAnalisando o áudio...\nPreparando sua figurinha... ⏳')
+      text: moldura('🎬 VOID FIGAUDIO', 'Vídeo recebido! Preparando a figurinha com áudio... ⏳')
     });
-
-    const buffer = await downloadMediaMessage(
-      midia,
-      'buffer',
-      {},
-      { logger, reuploadRequest: sock.updateMediaMessage }
-    );
-
-    arquivo = join(tmpdir(), `void-${randomUUID()}.mp4`);
+    arquivo = join(tmpdir(), `void-${randomUUID()}${extensao}`);
     await writeFile(arquivo, buffer);
-
     await sendSoundSticker(sock, chat, {
       filePath: arquivo,
       useVideoAudio: true,
       packName: 'Void Bot',
       author: 'Void Bot'
     });
-
     await sock.sendMessage(chat, {
-      text: moldura('🖤 FIGURINHA CONCLUÍDA', 'Processamento finalizado!\nObrigado por usar o Void Bot.')
+      text: moldura('🖤 FIGURINHA CONCLUÍDA', 'Sua figurinha com áudio foi enviada em uma única mensagem!')
     });
   } catch (erro) {
     console.error('Erro no Figaudio:', erro);
-
     await sock.sendMessage(chat, {
-      text: moldura('❌ ERRO NO FIGAUDIO', 'Não consegui processar o vídeo. Tente novamente.')
+      text: moldura('❌ ERRO NO FIGAUDIO', erro.message?.includes('link') || erro.message?.includes('HTTPS') || erro.message?.includes('vídeo') ? erro.message : 'Não consegui processar o vídeo. Verifique o link ou tente outro arquivo.')
     });
   } finally {
-    if (arquivo) {
-      await unlink(arquivo).catch(() => {});
-    }
+    if (arquivo) await unlink(arquivo).catch(() => {});
   }
 }
 
@@ -1218,6 +1350,11 @@ async function processarMensagem(sock, msg) {
 
     if (!texto) return;
 
+    if (comando?.startsWith('.') && bloquearLoopDeComando(chat, sender, texto)) {
+      await sock.sendMessage(chat, { text: moldura('🛡️ ANTI-LOOP', 'Detectei comandos repetidos em sequência. Aguarde alguns segundos antes de tentar novamente.') });
+      return;
+    }
+
     const extrasHandled = await processarExtras(sock, msg, { chat, sender, texto, comando, ehGrupo });
     if (extrasHandled) return;
 
@@ -1375,7 +1512,7 @@ async function processarMensagem(sock, msg) {
     }
 
     if (comando === '.figaudio') {
-      await criarFigAudio(sock, chat, msg);
+      await criarFigAudio(sock, chat, msg, texto);
       return;
     }
 
@@ -1547,6 +1684,7 @@ async function iniciarBot() {
   iniciando = true;
 
   try {
+    await limparCacheTemporario();
     await carregarEconomia();
     await iniciarExtras();
 
@@ -1558,7 +1696,12 @@ async function iniciarBot() {
       logger,
       browser: ['Void Bot', 'Chrome', '2.0.0'],
       markOnlineOnConnect: false,
-      syncFullHistory: false
+      syncFullHistory: false,
+      connectTimeoutMs: 60000,
+      defaultQueryTimeoutMs: 60000,
+      keepAliveIntervalMs: 25000,
+      retryRequestDelayMs: 250,
+      maxMsgRetryCount: 3
     });
 
     sock.ev.on('creds.update', saveCreds);
