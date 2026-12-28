@@ -112,7 +112,7 @@ function obterMencao(msg) {
 }
 
 
-async function executarMarcacaoIA(sock, chat, sender, texto, ehGrupo) {
+async function executarMarcacaoIA(sock, chat, sender, texto, ehGrupo, msg) {
   const pedido = texto.match(/^\.ia\s+marca\s+(.+?)\s+(\d+)\s+vez(?:es)?\s*$/i);
   if (!pedido) return false;
   if (!ehGrupo) {
@@ -128,10 +128,9 @@ async function executarMarcacaoIA(sock, chat, sender, texto, ehGrupo) {
     return true;
   }
 
-  const nome = normalizarNome(pedido[1]);
   const quantidade = Number(pedido[2]);
-  if (!nome || !Number.isSafeInteger(quantidade) || quantidade < 1) {
-    await sock.sendMessage(chat, { text: 'Use: .ia marca Nome 3 vezes' });
+  if (!Number.isSafeInteger(quantidade) || quantidade < 1) {
+    await sock.sendMessage(chat, { text: 'Use: .ia marca @pessoa 3 vezes' });
     return true;
   }
   if (quantidade > 5) {
@@ -139,17 +138,55 @@ async function executarMarcacaoIA(sock, chat, sender, texto, ehGrupo) {
     return true;
   }
 
-  const candidatos = metadata.participants.filter(p => {
-    const jid = p.id || p.jid || '';
-    const nomes = [p.notify, p.name, p.verifiedName, jid.split('@')[0]];
-    return nomes.some(n => normalizarNome(n).includes(nome));
-  });
-  if (candidatos.length !== 1) {
-    await sock.sendMessage(chat, { text: candidatos.length ? 'Encontrei mais de uma pessoa com esse nome. Use o @ da pessoa para identificar exatamente.' : 'Não encontrei essa pessoa no grupo. Tente o nome que aparece no WhatsApp.' });
+  // A menção nativa do WhatsApp é mais confiável que tentar adivinhar pelo nome digitado.
+  const jidMencionado = obterMencao(msg);
+  let alvo = null;
+
+  if (jidMencionado) {
+    const participante = metadata?.participants?.find(p => {
+      const ids = [p.id, p.jid, p.lid].filter(Boolean).map(normalizar);
+      return ids.includes(normalizar(jidMencionado));
+    });
+    alvo = participante?.id || participante?.jid || participante?.lid || null;
+
+    if (!alvo) {
+      await sock.sendMessage(chat, { text: 'Não consegui confirmar essa menção na lista do grupo. Selecione a pessoa na lista de contatos que aparece ao digitar @ e tente novamente.' });
+      return true;
+    }
+  } else {
+    const nome = normalizarNome(pedido[1]);
+    if (!nome) {
+      await sock.sendMessage(chat, { text: 'Use: .ia marca @pessoa 3 vezes' });
+      return true;
+    }
+
+    const participantes = metadata?.participants || [];
+    const nomesParticipantes = participantes.map(p => ({
+      participante: p,
+      nomes: [p.notify, p.name, p.verifiedName, p.id, p.jid]
+        .filter(Boolean)
+        .map(normalizarNome)
+    }));
+
+    const exatos = nomesParticipantes.filter(item => item.nomes.includes(nome));
+    const candidatos = exatos.length
+      ? exatos
+      : nomesParticipantes.filter(item => item.nomes.some(n => n.includes(nome)));
+
+    if (candidatos.length !== 1) {
+      await sock.sendMessage(chat, { text: candidatos.length ? 'Encontrei mais de uma pessoa com esse nome. Selecione a pessoa pela lista do WhatsApp ao digitar @.' : 'Não encontrei essa pessoa no grupo. Digite @ e selecione o participante na lista do WhatsApp.' });
+      return true;
+    }
+
+    const participante = candidatos[0].participante;
+    alvo = participante.id || participante.jid || participante.lid || null;
+  }
+
+  if (!alvo) {
+    await sock.sendMessage(chat, { text: 'Não consegui identificar essa pessoa no grupo. Tente selecioná-la pela lista do WhatsApp usando @.' });
     return true;
   }
 
-  const alvo = candidatos[0].id || candidatos[0].jid;
   for (let i = 0; i < quantidade; i++) {
     await sock.sendMessage(chat, {
       text: `@${alvo.split('@')[0]}`,
@@ -1407,7 +1444,7 @@ async function processarMensagem(sock, msg) {
       return;
     }
 
-    if (comando === '.ia' && await executarMarcacaoIA(sock, chat, sender, texto, ehGrupo)) return;
+    if (comando === '.ia' && await executarMarcacaoIA(sock, chat, sender, texto, ehGrupo, msg)) return;
 
     const extrasHandled = await processarExtras(sock, msg, { chat, sender, texto, comando, ehGrupo });
     if (extrasHandled) return;
