@@ -152,7 +152,7 @@ async function executarMarcacaoIA(sock, chat, sender, texto, ehGrupo) {
   const alvo = candidatos[0].id || candidatos[0].jid;
   for (let i = 0; i < quantidade; i++) {
     await sock.sendMessage(chat, {
-      text: `@\${alvo.split('@')[0]} — marcação \${i + 1}/\${quantidade}`,
+      text: `@${alvo.split('@')[0]} — marcação ${i + 1}/${quantidade}`,
       mentions: [alvo]
     });
     if (i < quantidade - 1) await new Promise(resolve => setTimeout(resolve, 2500));
