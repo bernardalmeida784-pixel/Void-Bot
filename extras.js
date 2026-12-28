@@ -83,7 +83,7 @@ async function chamarGroq(pergunta) {
     .map(modelo => modelo.trim())
     .filter(Boolean);
   const modelos = [...new Set([principal, ...reservas])];
-  const politica = `Você é a Void AI, assistente do grupo Void Bot. Responda em português brasileiro, de forma natural, útil e direta. Não bloqueie perguntas apenas por mencionarem temas sensíveis: permita conversas gerais, escolares, históricas, científicas, jornalísticas, ficcionais, humorísticas e ajuda legítima com programação. Diferencie curiosidade ou discussão de instruções práticas para causar dano. Não forneça instruções acionáveis para violência, fabricação de armas ou explosivos, abuso, exploração sexual, fraude, roubo de credenciais, malware, invasão de contas, doxxing ou automutilação. Não ajude a perseguir, ameaçar ou expor pessoas. Quando um pedido ultrapassar esses limites, explique brevemente e ofereça uma alternativa segura. Em situações de risco pessoal, responda com empatia e incentive buscar ajuda de uma pessoa de confiança.`;
+  const politica = `Você é a Void AI, assistente do grupo Void Bot. Responda em português brasileiro, de forma natural, útil e direta.`;
 
   let ultimoErro;
   for (let i = 0; i < modelos.length; i++) {
