@@ -111,6 +111,55 @@ function obterMencao(msg) {
   );
 }
 
+
+async function executarMarcacaoIA(sock, chat, sender, texto, ehGrupo) {
+  const pedido = texto.match(/^\.ia\s+marca\s+(.+?)\s+(\d+)\s+vez(?:es)?\s*$/i);
+  if (!pedido) return false;
+  if (!ehGrupo) {
+    await sock.sendMessage(chat, { text: 'Esse comando só funciona em grupos.' });
+    return true;
+  }
+
+  const metadata = await obterGrupo(chat, sock);
+  const criador = metadata?.participants?.find(p => p.admin === 'superadmin' || p.superadmin);
+  const idsCriador = idsDoJid(criador?.id || criador?.jid);
+  if (!criador || !idsDoJid(sender).some(id => idsCriador.includes(id))) {
+    await sock.sendMessage(chat, { text: moldura('🚫 ACESSO NEGADO', 'Somente o criador do grupo pode usar esse recurso.') });
+    return true;
+  }
+
+  const nome = normalizarNome(pedido[1]);
+  const quantidade = Number(pedido[2]);
+  if (!nome || !Number.isSafeInteger(quantidade) || quantidade < 1) {
+    await sock.sendMessage(chat, { text: 'Use: .ia marca Nome 3 vezes' });
+    return true;
+  }
+  if (quantidade > 5) {
+    await sock.sendMessage(chat, { text: moldura('🛡️ LIMITE DE MARCAÇÕES', 'Por segurança, cada pedido pode enviar no máximo 5 mensagens separadas.') });
+    return true;
+  }
+
+  const candidatos = metadata.participants.filter(p => {
+    const jid = p.id || p.jid || '';
+    const nomes = [p.notify, p.name, p.verifiedName, jid.split('@')[0]];
+    return nomes.some(n => normalizarNome(n).includes(nome));
+  });
+  if (candidatos.length !== 1) {
+    await sock.sendMessage(chat, { text: candidatos.length ? 'Encontrei mais de uma pessoa com esse nome. Use o @ da pessoa para identificar exatamente.' : 'Não encontrei essa pessoa no grupo. Tente o nome que aparece no WhatsApp.' });
+    return true;
+  }
+
+  const alvo = candidatos[0].id || candidatos[0].jid;
+  for (let i = 0; i < quantidade; i++) {
+    await sock.sendMessage(chat, {
+      text: `@\${alvo.split('@')[0]} — marcação \${i + 1}/\${quantidade}`,
+      mentions: [alvo]
+    });
+    if (i < quantidade - 1) await new Promise(resolve => setTimeout(resolve, 2500));
+  }
+  return true;
+}
+
 function obterMensagemComMidia(msg) {
   const mensagem = msg.message || {};
 
@@ -1357,6 +1406,8 @@ async function processarMensagem(sock, msg) {
       }
       return;
     }
+
+    if (comando === '.ia' && await executarMarcacaoIA(sock, chat, sender, texto, ehGrupo)) return;
 
     const extrasHandled = await processarExtras(sock, msg, { chat, sender, texto, comando, ehGrupo });
     if (extrasHandled) return;
