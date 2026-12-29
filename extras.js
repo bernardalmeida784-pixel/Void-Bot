@@ -74,6 +74,27 @@ async function ehAdmin(sock, chat, jid) {
 }
 
 async function chamarGroq(pergunta) {
+  // Responde a hora diretamente, sem depender da IA nem gastar cota da Groq.
+  const perguntaNormalizada = limpar(pergunta);
+  const pedeHora = /\\b(que horas sao|qual (e|eh) a hora|me fala a hora|me diz a hora|hora agora|horario agora|que horario e|que horario estamos)\\b/.test(perguntaNormalizada);
+  if (pedeHora) {
+    const agora = new Date();
+    const hora = new Intl.DateTimeFormat('pt-BR', {
+      timeZone: 'America/Sao_Paulo',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: '2-digit'
+    }).format(agora);
+    const data = new Intl.DateTimeFormat('pt-BR', {
+      timeZone: 'America/Sao_Paulo',
+      weekday: 'long',
+      day: '2-digit',
+      month: 'long',
+      year: 'numeric'
+    }).format(agora);
+    return '🕒 Agora são ' + hora + ' (horário de Brasília).\\n📅 ' + data + '.';
+  }
+
   const key = process.env.GROQ_API_KEY;
   if (!key) return 'A IA ainda não foi configurada. O dono precisa adicionar GROQ_API_KEY nas variáveis da Railway.';
 
