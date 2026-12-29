@@ -83,7 +83,7 @@ async function chamarGroq(pergunta) {
       timeZone: 'America/Sao_Paulo',
       hour: '2-digit',
       minute: '2-digit',
-      hourCycle: '2-digit'
+      hourCycle: 'h23'
     }).format(agora);
     const data = new Intl.DateTimeFormat('pt-BR', {
       timeZone: 'America/Sao_Paulo',
