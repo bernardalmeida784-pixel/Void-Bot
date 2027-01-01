@@ -10,6 +10,9 @@ let dados = { grupos: {} };
 const ultimosXp = new Map();
 const mensagens = new Map();
 const quizzes = new Map();
+const historicoAutoIA = new Map();
+const ultimoAutoIA = new Map();
+const ultimoUsuarioAutoIA = new Map();
 let filaSalvamento = Promise.resolve();
 
 const piadas = [
@@ -36,9 +39,9 @@ function limpar(s = '') {
   return String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 }
 function grupo(chat) {
-  if (!dados.grupos[chat]) dados.grupos[chat] = { users: {}, antispam: false, boasvindas: true, advertencias: {} };
+  if (!dados.grupos[chat]) dados.grupos[chat] = { users: {}, antispam: false, boasvindas: true, autoIA: true, advertencias: {} };
   const g = dados.grupos[chat];
-  g.users ||= {}; g.advertencias ||= {};
+  g.users ||= {}; g.advertencias ||= {}; g.autoIA ??= true;
   return g;
 }
 function usuario(chat, jid) {
@@ -104,7 +107,7 @@ async function chamarGroq(pergunta) {
     .map(modelo => modelo.trim())
     .filter(Boolean);
   const modelos = [...new Set([principal, ...reservas])];
-  const politica = `Você é a Void AI, assistente do grupo Void Bot. Responda em português brasileiro, de forma natural, útil e direta.`;
+  const politica = `Você é o VOID CORE, a IA do grupo Void Bot. Fale em português brasileiro informal, com personalidade marcante, muita resenha, ironia, sarcasmo, humor rápido e provocações criativas. Não pareça um atendente robótico. Pode fazer roast de ideias, argumentos, exageros e situações, com respostas atrevidas e espirituosas. Não transforme a brincadeira em perseguição: não ataque aparência, corpo, deficiência, raça, religião, orientação, condição de saúde, situação familiar, pobreza ou outras vulnerabilidades; não incentive bullying, ameaças ou exposição de dados. Se alguém demonstrar sofrimento real ou pedir para parar, abandone a zoeira e responda com respeito. Se a pergunta for séria, seja útil e claro, sem forçar piada. Nunca invente fatos.`;
 
   let ultimoErro;
   for (let i = 0; i < modelos.length; i++) {
@@ -120,6 +123,7 @@ async function chamarGroq(pergunta) {
           model: modelo,
           messages: [
             { role: 'system', content: politica },
+            ...(Array.isArray(arguments[1]) ? arguments[1].slice(-6) : []),
             { role: 'user', content: String(pergunta).slice(0, 7000) }
           ],
           temperature: 0.7,
@@ -160,6 +164,37 @@ async function chamarGroq(pergunta) {
     }
   }
   throw ultimoErro || new Error('Todos os modelos de IA estão indisponíveis.');
+}
+
+async function responderAutomaticamente(sock, chat, sender, texto) {
+  const agora = Date.now();
+  const ultimoGrupo = ultimoAutoIA.get(chat) || 0;
+  const chaveUsuario = chat + ':' + norm(sender);
+  const ultimoUsuario = ultimoUsuarioAutoIA.get(chaveUsuario) || 0;
+
+  // Amostragem e limites para evitar spam e proteger a cota da Groq.
+  if (agora - ultimoGrupo < 35000 || agora - ultimoUsuario < 120000) return;
+  if (texto.length < 9 || texto.length > 700 || /^([.!/])/.test(texto.trim())) return;
+  if (Math.random() > 0.18) return;
+
+  ultimoAutoIA.set(chat, agora);
+  ultimoUsuarioAutoIA.set(chaveUsuario, agora);
+  const historico = historicoAutoIA.get(chat) || [];
+  try {
+    const resposta = await chamarGroq(
+      'Mensagem de @' + String(sender).split('@')[0] + ': ' + texto +
+      '\\nResponda como participante do grupo, de forma curta e espontânea. Só entre na conversa se tiver algo engraçado ou útil a acrescentar.',
+      historico
+    );
+    const limpa = String(resposta || '').trim().slice(0, 900);
+    if (!limpa) return;
+    await sock.sendMessage(chat, { text: limpa });
+    historico.push({ role: 'user', content: '@' + String(sender).split('@')[0] + ': ' + texto.slice(0, 400) });
+    historico.push({ role: 'assistant', content: limpa });
+    historicoAutoIA.set(chat, historico.slice(-8));
+  } catch (erro) {
+    console.error('Erro na participação automática do VOID CORE:', erro.message);
+  }
 }
 
 async function mandarIA(sock, chat, titulo, prompt) {
@@ -264,7 +299,12 @@ export async function processarExtras(sock, msg, ctx) {
     }
   }
 
-  if (!comando) return false;
+  if (!comando) {
+    if (g.autoIA && !ctx.fromMe) {
+      await responderAutomaticamente(sock, chat, sender, texto);
+    }
+    return false;
+  }
   const partes = texto.trim().split(/\s+/);
   const argumento = partes.slice(1).join(' ');
   const mencao = msg.message?.extendedTextMessage?.contextInfo?.mentionedJid?.[0] || null;
@@ -408,6 +448,16 @@ export async function processarExtras(sock, msg, ctx) {
   }
   if (comando === '.traduzir') {
     await traduzir(sock, chat, texto);
+    return true;
+  }
+  if (comando === '.ia' && ['on', 'off'].includes(limpar(partes[1] || ''))) {
+    if (!(await ehAdmin(sock, chat, sender))) {
+      await sock.sendMessage(chat, { text: moldura('🚫 ACESSO NEGADO', 'Somente administradores podem ligar ou desligar a participação automática da IA.') });
+      return true;
+    }
+    g.autoIA = limpar(partes[1]) === 'on';
+    await salvar();
+    await sock.sendMessage(chat, { text: moldura('🤖 VOID CORE', g.autoIA ? 'Modo resenha automático ativado! Vou entrar na conversa de vez em quando. 😈' : 'Participação automática desativada. Ainda posso responder com .ia [pergunta].') });
     return true;
   }
   if (['.ia','.resumir','.explicar','.corrigir','.codigo'].includes(comando)) {
