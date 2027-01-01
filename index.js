@@ -587,7 +587,7 @@ async function criarSticker(sock, chat, msg) {
     }
 
     await sock.sendMessage(chat, {
-      text: moldura('🖼️ VOID STICKER', 'Recebi sua imagem!\nGirando 90° e preparando sua figurinha... ⏳')
+      text: moldura('🖼️ VOID STICKER', 'Recebi sua imagem! Preparando uma figurinha grande... ⏳')
     });
 
     const buffer = await downloadMediaMessage(
@@ -597,17 +597,17 @@ async function criarSticker(sock, chat, msg) {
       { logger, reuploadRequest: sock.updateMediaMessage }
     );
 
-    // Mantém o conteúdo reto e adapta a imagem para uma tela horizontal 16:9.
-    const imagemHorizontal = await sharp(buffer)
+    // Preenche o quadro 512x512, como no exemplo, sem girar a imagem.
+    const imagemGrande = await sharp(buffer)
       .rotate()
-      .resize(512, 288, {
-        fit: 'contain',
-        background: { r: 0, g: 0, b: 0, alpha: 0 }
+      .resize(512, 512, {
+        fit: 'cover',
+        position: 'centre'
       })
       .png()
       .toBuffer();
 
-    const sticker = new Sticker(imagemHorizontal, {
+    const sticker = new Sticker(imagemGrande, {
       pack: 'Void Bot',
       author: 'Void Bot',
       type: StickerTypes.FULL,
@@ -742,18 +742,18 @@ async function criarFigAudio(sock, chat, msg, texto = '') {
     }
 
     await sock.sendMessage(chat, {
-      text: moldura('🎬 VOID FIGAUDIO', 'Vídeo recebido! Girando 90° e preparando a figurinha com áudio... ⏳')
+      text: moldura('🎬 VOID FIGAUDIO', 'Vídeo recebido! Preparando uma figurinha grande com áudio... ⏳')
     });
 
     arquivo = join(tmpdir(), `void-${randomUUID()}${extensao}`);
     arquivoRotacionado = join(tmpdir(), `void-rotacionado-${randomUUID()}.mp4`);
     await writeFile(arquivo, buffer);
 
-    // Mantém o vídeo reto e encaixa o conteúdo em um quadro horizontal 16:9.
+    // Preenche um quadro 512x512 como no exemplo, mantendo o conteúdo na posição original.
     // O áudio original é preservado para continuar dentro da figurinha.
     await new Promise((resolve, reject) => {
       ffmpeg(arquivo)
-        .videoFilters('scale=512:288:force_original_aspect_ratio=decrease,pad=512:288:(ow-iw)/2:(oh-ih)/2:color=black@0')
+        .videoFilters('scale=512:512:force_original_aspect_ratio=increase,crop=512:512')
         .outputOptions([
           '-map 0:v:0',
           '-map 0:a?',
