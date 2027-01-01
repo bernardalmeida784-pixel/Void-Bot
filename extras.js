@@ -36,6 +36,14 @@ function norm(jid = '') { return String(jid).split(':')[0].toLowerCase(); }
 function limpar(s = '') {
   return String(s).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
 }
+// Remove identificadores e telefones de qualquer texto que a IA possa publicar.
+function filtrarDadosPrivados(valor = '') {
+  return String(valor)
+    .replace(/\b\d{5,25}@(s\.whatsapp\.net|lid|g\.us)\b/gi, '[identificador ocultado]')
+    .replace(/\b\d{12,25}\b/g, '[identificador ocultado]')
+    .replace(/(?:\+?\d{1,3}[\s.-]?)?(?:\(?\d{2,3}\)?[\s.-]?)?\d{4,5}[\s.-]?\d{4}\b/g, '[telefone ocultado]');
+}
+
 function grupo(chat) {
   if (!dados.grupos[chat]) dados.grupos[chat] = { users: {}, antispam: false, boasvindas: true, autoIA: true, advertencias: {} };
   const g = dados.grupos[chat];
@@ -170,14 +178,14 @@ async function responderAutomaticamente(sock, chat, sender, texto) {
   const historico = historicoAutoIA.get(chat) || [];
   try {
     const resposta = await chamarGroq(
-      'Mensagem de @' + String(sender).split('@')[0] + ': ' + texto +
+      'Mensagem de um membro: ' + texto +
       '\\nResponda como participante do grupo, de forma curta e espontânea. Só entre na conversa se tiver algo engraçado ou útil a acrescentar.',
       historico
     );
-    const limpa = String(resposta || '').trim().slice(0, 900);
+    const limpa = filtrarDadosPrivados(resposta || '').trim().slice(0, 900);
     if (!limpa) return;
     await sock.sendMessage(chat, { text: limpa });
-    historico.push({ role: 'user', content: '@' + String(sender).split('@')[0] + ': ' + texto.slice(0, 400) });
+    historico.push({ role: 'user', content: 'Membro: ' + texto.slice(0, 400) });
     historico.push({ role: 'assistant', content: limpa });
     historicoAutoIA.set(chat, historico.slice(-8));
   } catch (erro) {
@@ -189,7 +197,7 @@ async function mandarIA(sock, chat, titulo, prompt) {
   try {
     await sock.sendMessage(chat, { text: moldura(titulo, 'Pensando... 🧠') });
     const resposta = await chamarGroq(prompt);
-    await sock.sendMessage(chat, { text: moldura(titulo, resposta.slice(0, 3500)) });
+    await sock.sendMessage(chat, { text: moldura(titulo, filtrarDadosPrivados(resposta).slice(0, 3500)) });
   } catch (e) {
     console.error('Erro na Groq AI:', e);
     await sock.sendMessage(chat, { text: moldura('⚠️ VOID AI', 'Não consegui consultar a IA agora. Tente novamente mais tarde.') });
