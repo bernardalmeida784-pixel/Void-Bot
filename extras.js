@@ -299,12 +299,14 @@ export async function processarExtras(sock, msg, ctx) {
     }
   }
 
-  if (!comando) {
+  if (!texto.trim().startsWith('.')) {
     if (g.autoIA && !ctx.fromMe) {
       await responderAutomaticamente(sock, chat, sender, texto);
     }
     return false;
   }
+
+  if (!comando) return false;
   const partes = texto.trim().split(/\s+/);
   const argumento = partes.slice(1).join(' ');
   const mencao = msg.message?.extendedTextMessage?.contextInfo?.mentionedJid?.[0] || null;
