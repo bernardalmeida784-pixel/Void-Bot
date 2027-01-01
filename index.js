@@ -597,12 +597,17 @@ async function criarSticker(sock, chat, msg) {
       { logger, reuploadRequest: sock.updateMediaMessage }
     );
 
-    // Gira a imagem 90 graus no sentido horário antes de criar a figurinha.
-    const imagemRotacionada = await sharp(buffer)
-      .rotate(90)
+    // Mantém o conteúdo reto e adapta a imagem para uma tela horizontal 16:9.
+    const imagemHorizontal = await sharp(buffer)
+      .rotate()
+      .resize(512, 288, {
+        fit: 'contain',
+        background: { r: 0, g: 0, b: 0, alpha: 0 }
+      })
+      .png()
       .toBuffer();
 
-    const sticker = new Sticker(imagemRotacionada, {
+    const sticker = new Sticker(imagemHorizontal, {
       pack: 'Void Bot',
       author: 'Void Bot',
       type: StickerTypes.FULL,
@@ -744,10 +749,11 @@ async function criarFigAudio(sock, chat, msg, texto = '') {
     arquivoRotacionado = join(tmpdir(), `void-rotacionado-${randomUUID()}.mp4`);
     await writeFile(arquivo, buffer);
 
-    // Gira o vídeo 90° no sentido horário e mantém a faixa de áudio.
+    // Mantém o vídeo reto e encaixa o conteúdo em um quadro horizontal 16:9.
+    // O áudio original é preservado para continuar dentro da figurinha.
     await new Promise((resolve, reject) => {
       ffmpeg(arquivo)
-        .videoFilters('transpose=1')
+        .videoFilters('scale=512:288:force_original_aspect_ratio=decrease,pad=512:288:(ow-iw)/2:(oh-ih)/2:color=black@0')
         .outputOptions([
           '-map 0:v:0',
           '-map 0:a?',
