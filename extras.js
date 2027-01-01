@@ -11,8 +11,6 @@ const ultimosXp = new Map();
 const mensagens = new Map();
 const quizzes = new Map();
 const historicoAutoIA = new Map();
-const ultimoAutoIA = new Map();
-const ultimoUsuarioAutoIA = new Map();
 let filaSalvamento = Promise.resolve();
 
 const piadas = [
@@ -167,17 +165,8 @@ async function chamarGroq(pergunta) {
 }
 
 async function responderAutomaticamente(sock, chat, sender, texto) {
-  const agora = Date.now();
-  const ultimoGrupo = ultimoAutoIA.get(chat) || 0;
-  const chaveUsuario = chat + ':' + norm(sender);
-  const ultimoUsuario = ultimoUsuarioAutoIA.get(chaveUsuario) || 0;
-
-  // Participação automática frequente, com intervalo para evitar respostas em sequência.
-  if (agora - ultimoGrupo < 15000 || agora - ultimoUsuario < 45000) return;
   if (texto.length < 5 || texto.length > 1000 || /^([.!/])/.test(texto.trim())) return;
 
-  ultimoAutoIA.set(chat, agora);
-  ultimoUsuarioAutoIA.set(chaveUsuario, agora);
   const historico = historicoAutoIA.get(chat) || [];
   try {
     const resposta = await chamarGroq(
