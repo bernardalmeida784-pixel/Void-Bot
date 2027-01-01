@@ -303,7 +303,7 @@ export async function processarExtras(sock, msg, ctx) {
     // enviadas pelo próprio dono também podem ser respondidas quando chamarem
     // explicitamente o VOID CORE. As respostas do bot não entram nesse caminho
     // a menos que contenham o nome do assistente.
-    const chamouVoidCore = /\\bvoid\\s*core\\b/i.test(texto);
+    const chamouVoidCore = /\bvoid\s*core\b/i.test(texto);
     if (g.autoIA && (!ctx.fromMe || chamouVoidCore)) {
       await responderAutomaticamente(sock, chat, sender, texto);
     }
