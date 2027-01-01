@@ -9,6 +9,8 @@ import makeWASocket, {
 
 import { sendSoundSticker } from 'wa-sound-sticker';
 import { Sticker, StickerTypes } from 'wa-sticker-formatter';
+import sharp from 'sharp';
+import ffmpeg from 'fluent-ffmpeg';
 import pino from 'pino';
 import { iniciarPaginaQr } from './qr-web.js';
 import { iniciarExtras, processarExtras, boasVindas } from './extras.js';
@@ -585,7 +587,7 @@ async function criarSticker(sock, chat, msg) {
     }
 
     await sock.sendMessage(chat, {
-      text: moldura('🖼️ VOID STICKER', 'Recebi sua imagem!\nPreparando sua figurinha... ⏳')
+      text: moldura('🖼️ VOID STICKER', 'Recebi sua imagem!\nGirando 90° e preparando sua figurinha... ⏳')
     });
 
     const buffer = await downloadMediaMessage(
@@ -595,7 +597,12 @@ async function criarSticker(sock, chat, msg) {
       { logger, reuploadRequest: sock.updateMediaMessage }
     );
 
-    const sticker = new Sticker(buffer, {
+    // Gira a imagem 90 graus no sentido horário antes de criar a figurinha.
+    const imagemRotacionada = await sharp(buffer)
+      .rotate(90)
+      .toBuffer();
+
+    const sticker = new Sticker(imagemRotacionada, {
       pack: 'Void Bot',
       author: 'Void Bot',
       type: StickerTypes.FULL,
@@ -607,7 +614,7 @@ async function criarSticker(sock, chat, msg) {
     });
 
     await sock.sendMessage(chat, {
-      text: moldura('🖤 PRONTO!', 'Sua figurinha foi criada com sucesso!')
+      text: moldura('🖤 PRONTO!', 'Sua figurinha horizontal foi criada com sucesso!')
     });
   } catch (erro) {
     console.error('Erro no sticker:', erro);
@@ -698,8 +705,9 @@ async function baixarVideoDoLink(link) {
 
 async function criarFigAudio(sock, chat, msg, texto = '') {
   let arquivo = null;
+  let arquivoRotacionado = null;
   try {
-    const link = texto.trim().split(/\s+/).slice(1).join(' ').trim();
+    const link = texto.trim().split(/\\s+/).slice(1).join(' ').trim();
     let buffer;
     let extensao = '.mp4';
     if (link) {
@@ -729,18 +737,42 @@ async function criarFigAudio(sock, chat, msg, texto = '') {
     }
 
     await sock.sendMessage(chat, {
-      text: moldura('🎬 VOID FIGAUDIO', 'Vídeo recebido! Preparando a figurinha com áudio... ⏳')
+      text: moldura('🎬 VOID FIGAUDIO', 'Vídeo recebido! Girando 90° e preparando a figurinha com áudio... ⏳')
     });
+
     arquivo = join(tmpdir(), `void-${randomUUID()}${extensao}`);
+    arquivoRotacionado = join(tmpdir(), `void-rotacionado-${randomUUID()}.mp4`);
     await writeFile(arquivo, buffer);
+
+    // Gira o vídeo 90° no sentido horário e mantém a faixa de áudio.
+    await new Promise((resolve, reject) => {
+      ffmpeg(arquivo)
+        .videoFilters('transpose=1')
+        .outputOptions([
+          '-map 0:v:0',
+          '-map 0:a?',
+          '-c:v libx264',
+          '-preset veryfast',
+          '-crf 23',
+          '-pix_fmt yuv420p',
+          '-c:a aac',
+          '-b:a 128k',
+          '-movflags +faststart'
+        ])
+        .on('end', resolve)
+        .on('error', reject)
+        .save(arquivoRotacionado);
+    });
+
     await sendSoundSticker(sock, chat, {
-      filePath: arquivo,
+      filePath: arquivoRotacionado,
       useVideoAudio: true,
       packName: 'Void Bot',
       author: 'Void Bot'
     });
+
     await sock.sendMessage(chat, {
-      text: moldura('🖤 FIGURINHA CONCLUÍDA', 'Sua figurinha com áudio foi enviada em uma única mensagem!')
+      text: moldura('🖤 FIGURINHA CONCLUÍDA', 'Sua figurinha horizontal com áudio foi enviada em uma única mensagem!')
     });
   } catch (erro) {
     console.error('Erro no Figaudio:', erro);
@@ -749,6 +781,7 @@ async function criarFigAudio(sock, chat, msg, texto = '') {
     });
   } finally {
     if (arquivo) await unlink(arquivo).catch(() => {});
+    if (arquivoRotacionado) await unlink(arquivoRotacionado).catch(() => {});
   }
 }
 
