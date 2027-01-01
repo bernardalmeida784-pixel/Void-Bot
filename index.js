@@ -1405,6 +1405,7 @@ function menuVoid() {
 
 ✦ VOID AI
 .ia [pergunta] — Conversar com IA
+.ia on/off — Participação automática (admin)
 .resumir [texto] — Resumir
 .explicar [assunto] — Explicar
 .corrigir [texto] — Corrigir texto
