@@ -1485,7 +1485,7 @@ async function processarMensagem(sock, msg) {
 
     if (comando === '.ia' && await executarMarcacaoIA(sock, chat, sender, texto, ehGrupo, msg)) return;
 
-    const extrasHandled = await processarExtras(sock, msg, { chat, sender, texto, comando, ehGrupo });
+    const extrasHandled = await processarExtras(sock, msg, { chat, sender, texto, comando, ehGrupo, fromMe });
     if (extrasHandled) return;
 
     // ANTI-LINK
