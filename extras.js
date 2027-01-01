@@ -172,10 +172,9 @@ async function responderAutomaticamente(sock, chat, sender, texto) {
   const chaveUsuario = chat + ':' + norm(sender);
   const ultimoUsuario = ultimoUsuarioAutoIA.get(chaveUsuario) || 0;
 
-  // Amostragem e limites para evitar spam e proteger a cota da Groq.
-  if (agora - ultimoGrupo < 35000 || agora - ultimoUsuario < 120000) return;
-  if (texto.length < 9 || texto.length > 700 || /^([.!/])/.test(texto.trim())) return;
-  if (Math.random() > 0.18) return;
+  // Participação automática frequente, com intervalo para evitar respostas em sequência.
+  if (agora - ultimoGrupo < 15000 || agora - ultimoUsuario < 45000) return;
+  if (texto.length < 5 || texto.length > 1000 || /^([.!/])/.test(texto.trim())) return;
 
   ultimoAutoIA.set(chat, agora);
   ultimoUsuarioAutoIA.set(chaveUsuario, agora);
